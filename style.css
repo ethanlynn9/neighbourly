@@ -59,3 +59,4 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
   #tools{top:auto;bottom:80px;right:8px}
 }
 @media(prefers-reduced-motion:reduce){#panel{transition:none}}
+.legal{font-size:13px;color:var(--dim);margin-top:12px}.legal a{color:var(--accent)}
