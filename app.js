@@ -77,7 +77,11 @@ function addLayers() {
   paint('landuse_park', 'fill-color', '#1c2a2a'); paint('landcover_wood', 'fill-color', '#1c2a2a');
   paint('landcover_ice_shelf', 'fill-color', '#2b3446'); paint('landcover_glacier', 'fill-color', '#2b3446');
   paint('aeroway-area', 'fill-color', '#232b3b'); paint('aeroway-runway', 'line-color', '#3a4458'); paint('aeroway-taxiway', 'line-color', '#3a4458');
-  paint('building', 'fill-color', '#232b3b'); paint('building', 'fill-outline-color', '#2c3547');
+  paint('building', 'fill-color', '#232b3b');
+  for (const l of map.getStyle().layers) if (l.type === 'symbol' && l.layout?.['text-field']) {
+    paint(l.id, 'text-color', /water/.test(l.id) ? '#6f8fc4' : /^(place|label_country|label_city|label_state)/.test(l.id) ? '#e3e9f5' : '#aab4c8');
+    paint(l.id, 'text-halo-color', '#0b1020'); paint(l.id, 'text-halo-width', 1.2);
+  } paint('building', 'fill-outline-color', '#2c3547');
   for (const l of map.getStyle().layers) if (l.type === 'line' && /^(highway|road|tunnel|bridge)/.test(l.id) && !/casing/.test(l.id)) paint(l.id, 'line-color', '#3a4458');
   map.setSky({ 'sky-color': '#0b1a3a', 'horizon-color': '#245cdf', 'fog-color': '#0b1a3a', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.5, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 6, 0.6, 9, 0] });
   // put our shading under the place names so labels stay readable
@@ -94,6 +98,11 @@ function addLayers() {
       filter: ['==', ['get', 'c'], st.sel?.c || ''],
       paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 14, 4] } });
   }
+  // 3D buildings when zoomed into streets (heights from OpenStreetMap)
+  if (!map.getLayer('buildings-3d')) map.addLayer({ id: 'buildings-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14.5,
+    paint: { 'fill-extrusion-color': '#2a3346', 'fill-extrusion-opacity': 0.85,
+      'fill-extrusion-height': ['interpolate', ['linear'], ['zoom'], 14.5, 0, 15.5, ['coalesce', ['get', 'render_height'], 8]],
+      'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0] } }, label);
 }
 map.on('style.load', addLayers);
 
