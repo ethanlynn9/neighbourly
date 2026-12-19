@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neighbourly</title>
+<meta name="claude:search" content="Neighbourly is an interactive 3D globe floating in space for judging where to live. Search a suburb, postcode or ZIP and the globe flies to it, colouring neighbourhoods red, yellow or green with a score out of 10 built from crime rates and house prices. A side panel explains the score, lets you change how safety and price are weighted, and ranks nearby neighbourhoods. Uses demo data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#03060f;--ink:#eef2fb;--dim:#9aa6bf;--panel:rgba(10,16,32,.88);--line:rgba(255,255,255,.12);--accent:#7cc4ff;--g:#2ecc71;--y:#f4c430;--r:#e8453c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(ellipse at 50% 55%,#0d1a3a 0%,#050a18 45%,#02040a 100%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+#sky{position:fixed;inset:0;width:100%;height:100%}
+#globe{position:fixed;inset:0}
+header{position:fixed;top:16px;left:16px;z-index:5;width:min(420px,calc(100% - 32px))}
+h1{font:700 34px/1.05 Sora,Inter,sans-serif;margin:0 0 4px;letter-spacing:-.01em}
+h1 b{color:var(--accent);font-weight:700}
+.sub{color:var(--dim);font-size:14px;margin:0 0 12px}
+form{position:relative}
+#q{width:100%;font:16px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:13px 16px 13px 44px;outline:none;backdrop-filter:blur(8px)}
+#q:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(124,196,255,.25)}
+form svg{position:absolute;left:15px;top:15px;width:18px;height:18px;stroke:var(--dim);z-index:1;pointer-events:none}
+#sug{list-style:none;margin:6px 0 0;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:14px;backdrop-filter:blur(8px);display:none;max-height:50vh;overflow:auto}
+#sug li{padding:10px 12px;border-radius:10px;cursor:pointer;display:flex;justify-content:space-between;gap:12px}
+#sug li:hover,#sug li.on{background:rgba(255,255,255,.08)}
+#sug small{color:var(--dim)}
+#msg{font-size:14px;color:var(--dim);margin:8px 2px 0;min-height:1em}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+button{font:inherit;color:inherit;cursor:pointer}
+.chip{background:#141c30;border:1px solid var(--line);border-radius:999px;padding:8px 14px;font-size:14px;min-height:40px}
+.chip:hover{background:#1f2a45}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+#demo{position:fixed;left:16px;bottom:16px;z-index:5;background:rgba(244,196,48,.14);border:1px solid rgba(244,196,48,.5);color:#ffe9a6;border-radius:12px;padding:10px 14px;font-size:13px;max-width:min(420px,calc(100% - 32px))}
+#key{position:fixed;right:16px;bottom:16px;z-index:4;display:flex;gap:14px;font-size:13px;color:var(--dim);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+#key i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:0}
+#panel{position:fixed;top:16px;right:16px;bottom:16px;width:380px;z-index:6;background:var(--panel);border:1px solid var(--line);border-radius:20px;backdrop-filter:blur(12px);padding:22px;overflow:auto;transform:translateX(calc(100% + 24px));transition:transform .35s ease}
+#panel.open{transform:none}
+#close{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:50%;background:transparent;border:0;font-size:24px;color:var(--dim)}
+#close:hover{background:rgba(255,255,255,.08)}
+.where{color:var(--dim);font-size:14px;margin:0}
+h2{font:700 28px/1.1 Sora,Inter,sans-serif;margin:2px 44px 16px 0}
+.score{display:flex;align-items:center;gap:16px;margin-bottom:18px}
+.dial{width:84px;height:84px;border-radius:50%;display:grid;place-items:center;font:700 30px Sora,sans-serif;color:#08101f;flex:none}
+.verdict{font:600 18px/1.25 Sora,sans-serif}
+.verdict small{display:block;font:400 14px Inter,sans-serif;color:var(--dim);margin-top:4px}
+h3{font:600 15px Inter,sans-serif;margin:20px 0 8px;color:var(--ink)}
+.row{margin:10px 0}
+.row .lab{display:flex;justify-content:space-between;font-size:14px}
+.row .lab span:last-child{color:var(--dim)}
+.bar{height:8px;background:rgba(255,255,255,.08);border-radius:4px;margin-top:6px;overflow:hidden}
+.bar div{height:100%;border-radius:4px}
+.fact{font-size:14px;color:var(--dim);margin:4px 0 0}
+.seg{display:flex;background:rgba(255,255,255,.06);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;background:transparent;border:0;border-radius:9px;padding:10px 8px;font-size:14px;min-height:44px;color:var(--dim)}
+.seg button[aria-pressed=true]{background:rgba(124,196,255,.2);color:var(--ink)}
+input[type=range]{width:100%;accent-color:var(--accent);height:44px}
+.wl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:-6px}
+#near{list-style:none;padding:0;margin:0}
+#near li button{width:100%;display:grid;grid-template-columns:minmax(0,1fr) 110px 36px;align-items:center;gap:10px;background:transparent;border:0;border-radius:10px;padding:8px;text-align:left;font-size:14px;min-height:44px}
+#near li button:hover{background:rgba(255,255,255,.07)}
+#near li.me button{background:rgba(255,255,255,.1)}
+#near b{font-weight:600;text-align:right}
+.note{font-size:13px;color:var(--dim);border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+#load{position:fixed;inset:0;display:grid;place-items:center;color:var(--dim);font-size:14px;z-index:3;pointer-events:none}
+.tag{pointer-events:auto;transform:translate(-50%,14px);display:flex;align-items:center;gap:6px;white-space:nowrap;background:rgba(8,12,24,.82);border:1px solid var(--line);border-radius:999px;padding:4px 10px 4px 8px;font-size:13px;color:#eef2fb}
+.tag i{width:9px;height:9px;border-radius:50%}
+.tag b{font-weight:600}
+.tag:hover,.tag.on{background:#eef2fb;color:#08101f}
+.tip{background:rgba(8,12,24,.92);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font:14px Inter,sans-serif;color:#eef2fb}
+@media(max-width:760px){
+ h1{font-size:28px}.sub{display:none}
+ #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%;transform:translateY(calc(100% + 24px))}
+ #key{display:none}#demo{bottom:auto;top:auto;bottom:8px;left:8px}
+ #panel.open~#demo{display:none}
+}
+@media(prefers-reduced-motion:reduce){#panel{transition:none}}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="globe"></div>
+<div id="load">Loading the globe…</div>
+
+<header>
+ <h1>Neighbour<b>ly</b></h1>
+ <p class="sub">Spin the globe, or search a suburb, postcode or ZIP.</p>
+ <form id="f" autocomplete="off" role="search">
+  <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+  <input id="q" type="search" placeholder="Try “Bondi”, “NW3” or “11211”" aria-label="Search address, suburb or postcode">
+  <ul id="sug" role="listbox"></ul>
+ </form>
+ <p id="msg"></p>
+ <div class="chips" id="cities"></div>
+</header>
+
+<aside id="panel" aria-live="polite">
+ <button id="close" aria-label="Close">×</button>
+ <div id="pbody"></div>
+ <h3>How the score is built</h3>
+ <div class="seg" role="group" aria-label="What house prices mean to you">
+  <button id="mAfford" aria-pressed="true">Cheaper is better</button>
+  <button id="mPrest" aria-pressed="false">Pricier is better</button>
+ </div>
+ <p class="fact" id="wv">Safety 60% · Housing 40%</p>
+ <input id="w" type="range" min="0" max="100" value="60" aria-label="Weight of safety versus housing">
+ <div class="wl"><span>More housing</span><span>More safety</span></div>
+ <h3 id="nearT">Across the city</h3>
+ <ul id="near"></ul>
+ <p class="note">Safety uses reported crimes per 1,000 residents a year. Housing compares the median sale price with the city median. Score = weighted mix, out of 10.</p>
+</aside>
+
+<div id="key"><span><i style="background:var(--g)"></i>7–10 great</span><span><i style="background:var(--y)"></i>4–6.9 okay</span><span><i style="background:var(--r)"></i>0–3.9 poor</span></div>
+<div id="demo"><b>Demo data.</b> Scores are generated for testing the design and do not describe these real places.</div>
+
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2/dist/globe.gl.min.js"></script>
+<script>
+{
+// ---------- Starfield ----------
+const sky=document.getElementById('sky');
+function stars(){const d=devicePixelRatio||1,w=innerWidth,h=innerHeight;sky.width=w*d;sky.height=h*d;const c=sky.getContext('2d');c.scale(d,d);let s=7;const rnd=()=>(s=(s*16807)%2147483647)/2147483647;for(let i=0;i<w*h/2500;i++){c.globalAlpha=.2+rnd()*.8;c.fillStyle=rnd()>.9?'#cfe3ff':'#fff';const r=rnd()*1.2+.2;c.beginPath();c.arc(rnd()*w,rnd()*h,r,0,7);c.fill()}}
+stars();addEventListener('resize',stars);
+
+// ---------- Places (real centre points; scores are demo) ----------
+// [name, postcode, lat, lng]
+const CITIES=[
+ {id:'london',name:'London',cur:'GBP',sym:'£',base:560000,lat:51.5,lng:-0.12,hoods:[
+  ['Hampstead','NW3',51.556,-0.178],['Islington','N1',51.5362,-0.1033],['Brixton','SW2',51.4613,-0.1156],['Bethnal Green','E2',51.5265,-0.0600],['Clapham','SW4',51.462,-0.138],['Notting Hill','W11',51.509,-0.196],['Greenwich','SE10',51.4826,-0.0077],['Stratford','E15',51.5413,-0.003],['Croydon','CR0',51.3762,-0.0982],['Wimbledon','SW19',51.4214,-0.2064]]},
+ {id:'sydney',name:'Sydney',cur:'AUD',sym:'A$',base:1450000,lat:-33.86,lng:151.1,hoods:[
+  ['Bondi Beach','2026',-33.8915,151.2767],['Newtown','2042',-33.8978,151.1795],['Surry Hills','2010',-33.8857,151.2111],['Parramatta','2150',-33.815,151.0011],['Manly','2095',-33.7969,151.284],['Chatswood','2067',-33.7969,151.1803],['Blacktown','2148',-33.771,150.9063],['Cronulla','2230',-34.0587,151.152],['Mosman','2088',-33.829,151.244]]},
+ {id:'melbourne',name:'Melbourne',cur:'AUD',sym:'A$',base:950000,lat:-37.83,lng:145.03,hoods:[
+  ['Fitzroy','3065',-37.798,144.978],['St Kilda','3182',-37.8676,144.9809],['Brunswick','3056',-37.7667,144.96],['Richmond','3121',-37.8182,144.9984],['Toorak','3142',-37.841,145.013],['Footscray','3011',-37.8,144.9],['Box Hill','3128',-37.819,145.122],['Dandenong','3175',-37.987,145.215]]},
+ {id:'newyork',name:'New York',cur:'USD',sym:'$',base:780000,lat:40.73,lng:-73.95,hoods:[
+  ['Upper East Side','10065',40.7736,-73.9566],['Williamsburg','11211',40.7081,-73.9571],['Park Slope','11215',40.671,-73.9814],['Harlem','10027',40.8116,-73.9465],['Astoria','11102',40.7644,-73.9235],['Tribeca','10013',40.7163,-74.0086],['Bushwick','11237',40.6944,-73.9213],['Riverdale','10471',40.9005,-73.9064],['Long Island City','11101',40.7447,-73.9485]]},
+ {id:'toronto',name:'Toronto',cur:'CAD',sym:'C$',base:1100000,lat:43.7,lng:-79.4,hoods:[
+  ['The Annex','M5R',43.6703,-79.4072],['Rosedale','M4W',43.682,-79.38],['Leslieville','M4M',43.6626,-79.333],['Agincourt','M1S',43.785,-79.278],['Liberty Village','M6K',43.6375,-79.421],['Kensington Market','M5T',43.6547,-79.4005],['North York Centre','M2N',43.768,-79.413],['The Beaches','M4E',43.671,-79.296],['Mimico','M8V',43.616,-79.498]]},
+ {id:'paris',name:'Paris',cur:'EUR',sym:'€',base:520000,lat:48.86,lng:2.34,hoods:[
+  ['Le Marais','75004',48.859,2.362],['Montmartre','75018',48.8867,2.3431],['Saint-Germain','75006',48.853,2.333],['Belleville','75020',48.872,2.385],['Bastille','75011',48.853,2.369],['Passy','75016',48.858,2.28],['Courbevoie','92400',48.897,2.253],['Saint-Denis','93200',48.9362,2.3574]]}
+];
+
+// Deterministic demo numbers so a place always gets the same values
+function hash(s){let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)}return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+const HOODS=[];
+for(const c of CITIES){
+ for(const [name,pc,lat,lng] of c.hoods){const r=hash(c.id+name);
+  HOODS.push({id:(c.id+'-'+name).toLowerCase().replace(/[^a-z0-9]+/g,'-'),name,pc,lat,lng,city:c,
+   crime:Math.round(18+r()*110),           // reported crimes per 1,000 residents / yr
+   trend:Math.round((r()-.5)*30),          // % change in last 12 months
+   price:Math.round(c.base*(.55+r()*1.5)/1000)*1000})}
+ const hs=HOODS.filter(h=>h.city===c);
+ c.crimeAvg=Math.round(hs.reduce((a,h)=>a+h.crime,0)/hs.length);
+ const ps=hs.map(h=>h.price).sort((a,b)=>a-b);c.median=ps[ps.length>>1];
+}
+
+// ---------- Scoring ----------
+const st={w:60,mode:'afford',sel:null};
+const clamp=v=>Math.max(0,Math.min(100,v));
+function safety(h){return clamp(100*(1-(h.crime-18)/110))}
+function housing(h){const r=h.price/h.city.median;const a=clamp(100*(2-r)/1.5);return st.mode==='afford'?a:100-a}
+function score(h){return Math.round((st.w*safety(h)+(100-st.w)*housing(h))/100)/10}
+const band=s=>s>=7?'g':s>=4?'y':'r';
+const COL={g:'#2ecc71',y:'#f4c430',r:'#e8453c'};
+const WORD={g:'Great place to live',y:'Okay — worth a closer look',r:'Think twice'};
+const money=(c,v)=>c.sym+(v>=1e6?(v/1e6).toFixed(2)+'m':Math.round(v/1000)+'k');
+const esc=s=>String(s).replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+
+// ---------- Globe ----------
+const el=document.getElementById('globe');
+const circle=(lat,lng,km)=>{const pts=[],dl=km/111,dg=km/(111*Math.cos(lat*Math.PI/180));for(let i=0;i<=40;i++){const a=i/40*2*Math.PI;pts.push([lng+dg*Math.cos(a),lat+dl*Math.sin(a)])}return{type:'Polygon',coordinates:[pts.reverse()]}}; // clockwise ring = the small area inside
+const hoodFeats=HOODS.map(h=>({type:'Feature',geometry:circle(h.lat,h.lng,1.1),properties:{h}}));
+let zoomed=false;
+function tag(h){const b=document.createElement('button');b.className='tag';b.onclick=()=>select(h);h.el=b;paintTag(h);return b}
+function paintTag(h){if(!h.el)return;const s=score(h);h.el.innerHTML=`<i style="background:${COL[band(s)]}"></i>${esc(h.name)} <b>${s.toFixed(1)}</b>`;h.el.classList.toggle('on',h===st.sel)}
+const world=new Globe(el,{animateIn:true})
+ .backgroundColor('rgba(0,0,0,0)')
+ .globeImageUrl('earth-blue-marble.jpg')
+ .bumpImageUrl('earth-topology.png')
+ .showAtmosphere(true).atmosphereColor('#7cc4ff').atmosphereAltitude(.18)
+ .polygonGeoJsonGeometry(f=>f.geometry)
+ .polygonCapColor(f=>COL[band(score(f.properties.h))]+(f.properties.h===st.sel?'f2':'c0'))
+ .polygonSideColor(()=>'rgba(0,0,0,0)')
+ .polygonStrokeColor(f=>f.properties.h===st.sel?'#ffffff':'rgba(255,255,255,.55)')
+ .polygonAltitude(f=>f.properties.h===st.sel?.0008:.0004)
+ .pathPoints(l=>l).pathPointLat(p=>p[0]).pathPointLng(p=>p[1]).pathColor(()=>'rgba(255,255,255,.35)').pathStroke(null).pathPointAlt(.0003).pathTransitionDuration(0)
+ .polygonsTransitionDuration(300)
+ .polygonLabel(f=>{const h=f.properties.h;const s=score(h);return`<div class="tip"><b>${esc(h.name)}</b> · ${esc(h.pc)}<br>${s.toFixed(1)} / 10 · ${WORD[band(s)].split(' —')[0]}</div>`})
+ .onPolygonClick(f=>select(f.properties.h))
+ .labelsData(CITIES)
+ .labelLat('lat').labelLng('lng').labelText('name')
+ .labelSize(1.1).labelDotRadius(.5).labelColor(()=>'rgba(255,255,255,.9)').labelResolution(2).labelAltitude(.002)
+ .onLabelClick(c=>flyCity(c))
+ .htmlLat('lat').htmlLng('lng').htmlAltitude(.001).htmlElement(tag)
+ .onZoom(({altitude})=>{const near=altitude<.3;if(near!==zoomed){zoomed=near;world.labelsData(near?[]:CITIES);world.htmlElementsData(near?HOODS:[])}})
+ .ringsData([]).ringColor(()=>t=>`rgba(255,255,255,${1-t})`).ringMaxRadius(.03).ringPropagationSpeed(.02).ringRepeatPeriod(1400)
+ .onGlobeReady(()=>document.getElementById('load').remove());
+world.controls().autoRotate=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+world.controls().autoRotateSpeed=.35;
+world.controls().minDistance=100.4;
+world.pointOfView({lat:20,lng:20,altitude:2.4});
+world.polygonsData(hoodFeats);
+fetch('borders.json').then(r=>r.json()).then(l=>world.pathsData(l)).catch(()=>{});
+const fit=()=>world.width(innerWidth).height(innerHeight);fit();addEventListener('resize',fit);
+el.addEventListener('pointerdown',()=>world.controls().autoRotate=false);
+// stop the idle spin and its leftover momentum so a flight lands exactly on target
+function stopSpin(){const c=world.controls();c.autoRotate=false;c.enableDamping=false;c.update();c.enableDamping=true}
+
+function flyCity(c){const hs=HOODS.filter(h=>h.city===c),la=hs.map(h=>h.lat),lo=hs.map(h=>h.lng);
+ const span=Math.max(Math.max(...la)-Math.min(...la),(Math.max(...lo)-Math.min(...lo))*Math.cos(c.lat*Math.PI/180));
+ stopSpin();$('q').value='';
+ world.pointOfView({lat:(Math.max(...la)+Math.min(...la))/2,lng:(Math.max(...lo)+Math.min(...lo))/2,altitude:Math.max(.006,span*.045)},1800);msg(`${c.name}: ${HOODS.filter(h=>h.city===c).length} neighbourhoods rated. Tap one.`)}
+
+// ---------- Panel ----------
+const $=i=>document.getElementById(i);
+const panel=$('panel');
+function bar(v,c){return`<div class="bar"><div style="width:${Math.max(3,v)}%;background:${c}"></div></div>`}
+function render(){
+ world.polygonsData(world.polygonsData()); // recolour
+ HOODS.forEach(paintTag);
+ const h=st.sel;if(!h)return;
+ const c=h.city,s=score(h),b=band(s),sf=safety(h),hs=housing(h);
+ const crimeCmp=h.crime<c.crimeAvg?`${Math.round((1-h.crime/c.crimeAvg)*100)}% below`:`${Math.round((h.crime/c.crimeAvg-1)*100)}% above`;
+ const priceCmp=h.price<c.median?`${Math.round((1-h.price/c.median)*100)}% below`:`${Math.round((h.price/c.median-1)*100)}% above`;
+ $('pbody').innerHTML=`
+  <p class="where">${esc(c.name)} · ${esc(h.pc)}</p>
+  <h2>${esc(h.name)}</h2>
+  <div class="score"><div class="dial" style="background:${COL[b]}">${s.toFixed(1)}</div>
+   <div class="verdict">${WORD[b]}<small>out of 10, from safety and housing</small></div></div>
+  <div class="row"><div class="lab"><span>Safety</span><span>${Math.round(sf)} / 100</span></div>${bar(sf,COL[band(sf/10)])}
+   <p class="fact">${h.crime} reported crimes per 1,000 residents a year, ${crimeCmp} the ${esc(c.name)} average (${c.crimeAvg}). ${h.trend<0?'Down':'Up'} ${Math.abs(h.trend)}% on last year.</p></div>
+  <div class="row"><div class="lab"><span>Housing</span><span>${Math.round(hs)} / 100</span></div>${bar(hs,COL[band(hs/10)])}
+   <p class="fact">Median sale price ${money(c,h.price)}, ${priceCmp} the city median (${money(c,c.median)}).</p></div>`;
+ const list=HOODS.filter(x=>x.city===c).map(x=>[x,score(x)]).sort((a,b)=>b[1]-a[1]);
+ $('nearT').textContent=`All of ${c.name}, best first`;
+ $('near').innerHTML=list.map(([x,v])=>`<li class="${x===h?'me':''}"><button data-id="${x.id}"><span>${esc(x.name)}</span>${bar(v*10,COL[band(v)])}<b>${v.toFixed(1)}</b></button></li>`).join('');
+ $('wv').textContent=`Safety ${st.w}% · Housing ${100-st.w}%`;
+ $('w').value=st.w;
+ $('mAfford').setAttribute('aria-pressed',st.mode==='afford');$('mPrest').setAttribute('aria-pressed',st.mode!=='afford');
+}
+function select(h,fly=true){
+ st.sel=h;panel.classList.add('open');stopSpin();
+ world.ringsData([{lat:h.lat,lng:h.lng}]);
+ if(fly)world.pointOfView({lat:h.lat-(innerWidth<760?.14:0),lng:h.lng+(innerWidth>=760?.08:0),altitude:.012},1600);
+ msg('');render();
+}
+$('near').addEventListener('click',e=>{const b=e.target.closest('button');if(b)select(HOODS.find(h=>h.id===b.dataset.id))});
+$('close').onclick=()=>{panel.classList.remove('open');st.sel=null;world.ringsData([]);render()};
+$('w').addEventListener('input',e=>{st.w=+e.target.value;render()});
+$('mAfford').onclick=()=>{st.mode='afford';render()};
+$('mPrest').onclick=()=>{st.mode='prestige';render()};
+
+// ---------- Search ----------
+$('cities').innerHTML=CITIES.map(c=>`<button class="chip" data-c="${c.id}">${esc(c.name)}</button>`).join('');
+$('cities').addEventListener('click',e=>{const b=e.target.closest('button');if(b)flyCity(CITIES.find(c=>c.id===b.dataset.c))});
+const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]/g,'');
+function find(q){const n=norm(q);if(!n)return[];
+ const hits=HOODS.filter(h=>norm(h.pc)===n||norm(h.name).includes(n)||norm(h.pc).startsWith(n)||norm(h.city.name).includes(n));
+ return hits.sort((a,b)=>(norm(b.pc)===n)-(norm(a.pc)===n)||(norm(b.name).startsWith(n))-(norm(a.name).startsWith(n))).slice(0,8)}
+let hits=[],hi=0;
+const sug=$('sug');
+function showSug(){sug.style.display=hits.length?'block':'none';sug.innerHTML=hits.map((h,i)=>`<li role="option" class="${i===hi?'on':''}" data-id="${h.id}"><span>${esc(h.name)}</span><small>${esc(h.pc)} · ${esc(h.city.name)}</small></li>`).join('')}
+function msg(t){$('msg').textContent=t}
+$('q').addEventListener('input',e=>{hits=find(e.target.value);hi=0;showSug();msg(e.target.value&&!hits.length?'Not in the demo yet. Try a suburb, postcode or ZIP from the cities below.':'')});
+$('q').addEventListener('keydown',e=>{if(!hits.length)return;if(e.key==='ArrowDown'){hi=(hi+1)%hits.length;showSug();e.preventDefault()}if(e.key==='ArrowUp'){hi=(hi-1+hits.length)%hits.length;showSug();e.preventDefault()}if(e.key==='Escape'){hits=[];showSug()}});
+sug.addEventListener('pointerdown',e=>{const li=e.target.closest('li');if(li){e.preventDefault();pick(HOODS.find(h=>h.id===li.dataset.id))}});
+$('f').addEventListener('submit',e=>{e.preventDefault();if(hits[hi])pick(hits[hi])});
+function pick(h){hits=[];showSug();$('q').value=`${h.name}, ${h.pc}`;$('q').blur();select(h)}
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('form')){hits=[];showSug()}});
+
+// ---------- Keep state across reloads ----------
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>({w:st.w,mode:st.mode,sel:st.sel?.id||null}));
+const start=d=>{if(d?.w!=null)st.w=d.w;if(d?.mode)st.mode=d.mode;const h=d?.sel&&HOODS.find(x=>x.id===d.sel);if(h)select(h);else render()};
+hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script>
+</body>
+</html>
