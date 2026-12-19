@@ -219,7 +219,7 @@ $('style').onclick = () => {
 let NAMES = [];
 for (const f of ['names', 'names_ca', 'names_us']) fetch(`data/${f}.json`).then(r => r.json()).then(d => { NAMES = NAMES.concat(d); }).catch(() => {});
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
-let hits = [], hi = 0, seq = 0, timer;
+let hits = [], hi = 0, seq = 0, timer, goNow = false;
 const sug = $('sug');
 function showSug() {
   sug.style.display = hits.length ? 'block' : 'none';
@@ -234,17 +234,19 @@ async function lookup(q) {
     .sort((a, b) => rank(a) - rank(b)).slice(0, 4)
     .map(x => ({ label: x[1], sub: x[2], center: [x[3], x[4]], code: x[0] }));
   hits = local; hi = 0; showSug();
-  if (q.trim().length < 3 || !TOKEN) return;
+  if (q.trim().length < 3 || !TOKEN) { if (goNow && hits.length) { goNow = false; pick(hits[0]); } return; }
   try {
     const u = `https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(q)}&country=gb,ca,us&autocomplete=true&limit=5&access_token=${TOKEN}`;
     const d = await (await fetch(u)).json();
     if (my !== seq) return;
     const geo = (d.features || []).map(f => ({ label: f.properties.name, sub: f.properties.place_formatted || '', center: f.geometry.coordinates }));
     hits = [...local, ...geo].slice(0, 8); hi = 0; showSug();
+    if (goNow && hits.length) { goNow = false; return pick(hits[0]); }
+    goNow = false;
     if (!hits.length) msg('No match. Try a full postcode or ZIP, or a street and town.');
-  } catch (e) { if (!hits.length) msg('Search is offline right now. Try again in a moment.'); }
+  } catch (e) { goNow = false; if (!hits.length) msg('Search is offline right now. Try again in a moment.'); }
 }
-$('q').addEventListener('input', e => { msg(''); clearTimeout(timer); timer = setTimeout(() => lookup(e.target.value), 200); });
+$('q').addEventListener('input', e => { msg(''); goNow = false; clearTimeout(timer); timer = setTimeout(() => { timer = null; lookup(e.target.value); }, 200); });
 $('q').addEventListener('keydown', e => {
   if (!hits.length) return;
   if (e.key === 'ArrowDown') { hi = (hi + 1) % hits.length; showSug(); e.preventDefault(); }
@@ -252,7 +254,13 @@ $('q').addEventListener('keydown', e => {
   if (e.key === 'Escape') { hits = []; showSug(); }
 });
 sug.addEventListener('pointerdown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(hits[+li.dataset.i]); } });
-$('f').addEventListener('submit', e => { e.preventDefault(); if (hits[hi]) pick(hits[hi]); });
+// Enter before suggestions have arrived: search now and go to the best match
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const q = $('q').value;
+  if (timer || !hits.length) { clearTimeout(timer); timer = null; if (q.trim().length < 2) return; goNow = true; lookup(q); }
+  else if (hits[hi]) pick(hits[hi]);
+});
 document.addEventListener('pointerdown', e => { if (!e.target.closest('form')) { hits = []; showSug(); } });
 
 let pin;
