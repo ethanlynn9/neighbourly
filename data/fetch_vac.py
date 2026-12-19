@@ -1,31 +1,38 @@
 """Download what data/build_vac.py needs into RAW.
 
-  1. Wikidata (two queries): every item in the UK, Canada or USA with an English Wikivoyage guide,
-     with its coordinates, and how many Wikipedia/sister-site editions cover it
+  1. Wikidata, one query per country: every item with an English Wikivoyage guide, its country,
+     coordinates and how many Wikipedia/sister-site editions cover it
   2. The Wikivoyage database download (about 130 MB), then pull out the guides we need, every page's
      status and "part of", and the district pages of big cities
 
-Run: python3 data/fetch_vac.py RAW
+Run: python3 data/fetch_vac.py RAW [--no-query] [--no-download]
 """
-import sys, os, subprocess
+import sys, os, subprocess, csv, io, time
 RAW = sys.argv[1]; os.makedirs(RAW, exist_ok=True)
 UA = 'open-data-build/1.0'
-Q1 = '''SELECT ?item ?country ?title ?lat ?lon WHERE {
-  VALUES ?country { wd:Q145 wd:Q16 wd:Q30 }
-  ?item wdt:P17 ?country .
-  ?article schema:about ?item ; schema:isPartOf <https://en.wikivoyage.org/> ; schema:name ?title .
-  ?item p:P625/psv:P625 [ wikibase:geoLatitude ?lat ; wikibase:geoLongitude ?lon ] .
-}'''
-Q2 = '''SELECT ?item ?title ?links WHERE {
-  VALUES ?country { wd:Q145 wd:Q16 wd:Q30 }
-  ?item wdt:P17 ?country ; wikibase:sitelinks ?links .
-  ?article schema:about ?item ; schema:isPartOf <https://en.wikivoyage.org/> ; schema:name ?title .
-}'''
-for q, out in ((Q1, 'wv.csv'), (Q2, 'links.csv')):
-    subprocess.run(['curl', '-sf', '-G', 'https://query.wikidata.org/sparql', '--data-urlencode', 'query=' + q,
-                    '-H', 'Accept: text/csv', '-A', UA, '-o', f'{RAW}/{out}'], check=True)
-subprocess.run(['curl', '-sf', '-A', UA, '-o', f'{RAW}/dump.xml.bz2',
-                'https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2'], check=True)
+def sparql(q):
+    for attempt in range(4):
+        p = subprocess.run(['curl', '-s', '-G', 'https://query.wikidata.org/sparql', '--data-urlencode', 'query=' + q,
+                            '-H', 'Accept: text/csv', '-A', UA, '-w', '\n%{http_code}'], capture_output=True, text=True)
+        body, code = p.stdout.rsplit('\n', 1)
+        if code == '200': return list(csv.DictReader(io.StringIO(body)))
+        time.sleep(10 * (attempt + 1))
+    raise SystemExit('Wikidata query failed')
+# every country (sovereign states, countries, dependencies), then one query per country: the whole world at once times out
+COUNTRIES = sparql('''SELECT DISTINCT ?c ?cLabel WHERE { { ?c wdt:P31 wd:Q3624078 } UNION { ?c wdt:P31 wd:Q6256 } UNION { ?c wdt:P31 wd:Q46395 } UNION { ?c wdt:P31 wd:Q161243 }
+  FILTER NOT EXISTS { ?c wdt:P576 [] } ?c rdfs:label ?cLabel FILTER(LANG(?cLabel)="en") }''')
+Q = '''SELECT ?item ?title ?lat ?lon ?links WHERE {
+  ?item wdt:P17 wd:%s ; wikibase:sitelinks ?links ; p:P625/psv:P625 [ wikibase:geoLatitude ?lat ; wikibase:geoLongitude ?lon ] .
+  ?article schema:about ?item ; schema:isPartOf <https://en.wikivoyage.org/> ; schema:name ?title . }'''
+if '--no-query' not in sys.argv:
+    w = csv.writer(open(f'{RAW}/wv.csv', 'w', newline='')); w.writerow(['item', 'country', 'countryLabel', 'title', 'lat', 'lon', 'links'])
+    for c in COUNTRIES:
+        for x in sparql(Q % c['c'].rsplit('/', 1)[1]):
+            w.writerow([x['item'], c['c'], c['cLabel'], x['title'], x['lat'], x['lon'], x['links']])
+        time.sleep(0.5)
+if '--no-download' not in sys.argv:
+    subprocess.run(['curl', '-sf', '-A', UA, '-o', f'{RAW}/dump.xml.bz2',
+                    'https://dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2'], check=True)
 
 import bz2, csv, json, re, xml.etree.ElementTree as ET
 want = {r['title'] for r in csv.DictReader(open(f'{RAW}/wv.csv'))}

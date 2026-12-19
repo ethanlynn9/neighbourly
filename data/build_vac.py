@@ -1,8 +1,8 @@
-"""Build Neighbourly's Vacation mode: places to visit in the UK, Canada and the USA, rated out of 10.
+"""Build Neighbourly's Vacation mode: places to visit around the world, rated out of 10.
 
 Inputs in RAW (from data/fetch_vac.py):
-  wv.csv      Wikidata: every item in the UK, Canada or USA with an English Wikivoyage guide and coordinates (CC0)
-  links.csv   Wikidata: how many Wikipedia and sister-site editions cover each of those items (CC0)
+  wv.csv      Wikidata: every item with an English Wikivoyage guide, its country, coordinates and how many
+              Wikipedia and sister-site editions cover it (CC0)
   text.json   Wikivoyage guide text for each guide, taken from the Wikivoyage database download (CC BY-SA 4.0)
               (dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2)
 and the area files the other builds made, for the safety score: uk/ew.geojson, ca/ca.geojson, us/us.geojson.
@@ -29,6 +29,8 @@ RAW, SCR = sys.argv[1], sys.argv[2]
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATE = {'AL':'Alabama','AK':'Alaska','AZ':'Arizona','AR':'Arkansas','CA':'California','CO':'Colorado','CT':'Connecticut','DE':'Delaware','DC':'Washington, D.C.','FL':'Florida','GA':'Georgia','HI':'Hawaii','ID':'Idaho','IL':'Illinois','IN':'Indiana','IA':'Iowa','KS':'Kansas','KY':'Kentucky','LA':'Louisiana','ME':'Maine','MD':'Maryland','MA':'Massachusetts','MI':'Michigan','MN':'Minnesota','MS':'Mississippi','MO':'Missouri','MT':'Montana','NE':'Nebraska','NV':'Nevada','NH':'New Hampshire','NJ':'New Jersey','NM':'New Mexico','NY':'New York','NC':'North Carolina','ND':'North Dakota','OH':'Ohio','OK':'Oklahoma','OR':'Oregon','PA':'Pennsylvania','RI':'Rhode Island','SC':'South Carolina','SD':'South Dakota','TN':'Tennessee','TX':'Texas','UT':'Utah','VT':'Vermont','VA':'Virginia','WA':'Washington','WV':'West Virginia','WI':'Wisconsin','WY':'Wyoming'}
 COUNTRY = {'Q145': 'UK', 'Q16': 'Canada', 'Q30': 'USA'}
+SHORT = {"People's Republic of China": 'China', 'Kingdom of the Netherlands': 'Netherlands', 'Kingdom of Denmark': 'Denmark', 'Republic of Ireland': 'Ireland',
+         'Federated States of Micronesia': 'Micronesia', 'The Bahamas': 'Bahamas', 'The Gambia': 'Gambia'}
 
 # ---------- wikitext helpers ----------
 def templates(s):
@@ -58,6 +60,8 @@ def plain(s):
     s = re.sub(r"'{2,}", '', s)
     s = re.sub(r'<[^>]+>', '', s)
     s = html.unescape(s)
+    s = re.sub(r'\(\s*[,;:]?\s*\)', '', s)          # brackets left empty by removed pronunciation templates
+    s = re.sub(r'\s+([,.;:])', r'\1', s)
     return re.sub(r'\s+', ' ', s).strip()
 
 def sentences(s, n, limit):
@@ -140,7 +144,9 @@ def district_sights(t, seen=()):
         out += parse(body, district=True)['sights'] + district_sights(dt, seen + (dt,))
     return out
 views = {}
-for r in csv.DictReader(open(f'{RAW}/links.csv')): views[r['title']] = max(views.get(r['title'], 0), int(r['links']))
+for r in csv.DictReader(open(f'{RAW}/wv.csv')): views[r['title']] = max(views.get(r['title'], 0), int(r['links']))
+claims = collections.defaultdict(set)
+for r in csv.DictReader(open(f'{RAW}/wv.csv')): claims[r['title']].add(r['country'])
 seen, places = set(), []
 for r in csv.DictReader(open(f'{RAW}/wv.csv')):
     t = r['title']
@@ -149,17 +155,22 @@ for r in csv.DictReader(open(f'{RAW}/wv.csv')):
     info = parse(text.get(t, ''))
     if not info or views.get(t, 0) < 3: continue
     info['sights'] += district_sights(t)
-    country = COUNTRY[r['country'].rsplit('/', 1)[1]]
+    qid = r['country'].rsplit('/', 1)[1]; country = COUNTRY.get(qid, SHORT.get(r['countryLabel'], r['countryLabel']))
     lat, lng = float(r['lat']), float(r['lon'])
-    a = area_at(country, lng, lat)
+    a = area_at(country, lng, lat) if country in AREAS else None
     if country == 'UK':
         if a: region = 'London, England' if a['c'] in LONDON else f"{a['la']}, {'Wales' if a['c'].startswith('W') else 'England'}"
         else: region = ', '.join(x for x in (info['part'], nation(info['part'])) if x) or 'UK'
     elif country == 'Canada':
         region = a['la'].rsplit(', ', 1)[-1] if a else (info['part'] or 'Canada')
-    else:
+    elif country == 'USA':
         st = (a.get('cty') or a.get('la') or '').rsplit(', ', 1)[-1] if a else ''
         region = STATE.get(st, info['part'] or 'USA')
+    else:
+        part = re.sub(r' \(.*\)$', '', (info['part'] or '').replace('_', ' ')).strip()
+        part = part if part != country else ''
+        # a place more than one country claims (Wikidata lists several) shows only its local region, taking no side
+        region = part if len(claims[t]) > 1 and part else ', '.join(x for x in (part, country) if x)
     safety = a['s'] if a and a.get('s', -1) is not None and a.get('s', -1) >= 0 else -1
     if country == 'UK' and a: safety = UKLA.get(a['la'], -1)   # whole council area (England & Wales)
     name = re.sub(r' \((.*)\)$', '', t)            # "Banff (Alberta)" -> "Banff"

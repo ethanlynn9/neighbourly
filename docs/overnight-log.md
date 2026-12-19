@@ -11,6 +11,18 @@ Needs you
 - USA filled in: ZIPs outside towns with their own police now use the county sheriff's FBI figures (Table 10), divided by the county's population outside those towns (Census 2024 estimates). ZIPs with a safety score went from 7,946 to 27,104 of 33,791.
 - Big year-on-year swings (over 50%) now show a "treat with care" note instead of a percentage, since they usually mean a change in how police reported.
 
+Not possible from allowed sources yet
+- Canada: home values exist only for places of 5,000+ (2021 Census). England & Wales: Greater Manchester Police publish no street-level crime.
+
+## Session 2 (19 Dec, 09:30 UTC)
+Done
+- Vacation mode is now worldwide: 25,627 places in every country with an English Wikivoyage guide, rated the same way (safety counts as average where Neighbourly has no police data). Top of the world list: Budapest, Moscow, Berlin, Paris, Beijing, Toronto, Rome.
+- Places claimed by more than one country show only their local region, so the site takes no side.
+- Cleaner guide text (no empty brackets left by pronunciation notes).
+
+Needs you
+- Nothing new.
+
 Next
-- Canada: places without home values; England & Wales: Greater Manchester (no police.uk data, nothing to fill from allowed sources).
-- Then Vacation mode worldwide.
+- Australia neighbourhoods (needs the Australian Bureau of Statistics and state police data hosts allowed: ask in the morning).
+- Partner-link slots and docs/money-plan.md; docs/legal-checklist.md.
