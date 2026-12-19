@@ -3,7 +3,8 @@
 A 3D globe for finding good places to live. Every neighbourhood is shaded red, yellow or green and scored out of 10 from official crime and house price data.
 
 **Live now:** England and Wales (7,264 neighbourhoods), Canada (5,161 municipalities), USA (33,791 ZIP codes).
-**Next:** Vacation mode, Scotland, Australia.
+**Vacation mode:** 8,391 places to visit across the UK, Canada and the USA, rated out of 10.
+**Next:** user reviews, Scotland, Australia.
 
 ## How the score works
 
@@ -46,3 +47,10 @@ Scores are general information, not advice on where to live or invest.
 - **USA**, by ZIP: safety is 2025 crimes per 1,000 residents for the city, town or township police covering the ZIP (FBI Table 8), ranked against every reporting force. ZIPs policed only by a county sheriff are grey. Housing is the Zillow Home Value Index (Nov 2026) against the county's median ZIP.
 
 Adapted from Statistics Canada; this does not constitute an endorsement by Statistics Canada of this product. FBI Crime Data Explorer. US Census Bureau. Zillow Home Value Index (ZHVI), Zillow Research.
+
+## Vacation mode
+
+Every place in the UK, Canada and the USA with a Wikivoyage travel guide (cities, towns, parks and countryside), rated out of 10:
+50% how famous it is (how many language editions of Wikipedia and its sister sites cover it, on a log scale against the most-covered place), 30% things to see and do (sights and activities its guide lists, including a big city's district pages), 20% the Neighbourly safety score (neutral where there are no police figures). Each place shows a short guide, its top sights, a "Book a stay" link and a link to the full guide.
+
+Built by `data/build_vac.py` from Wikidata (CC0) and the Wikivoyage database download (CC BY-SA 4.0). To earn from bookings, put your Booking.com affiliate ID in `PARTNER.booking` at the top of the Vacation section of `app.js`.

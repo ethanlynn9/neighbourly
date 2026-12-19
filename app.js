@@ -227,7 +227,87 @@ $('pPrest').onclick = () => { st.mode = 'prestige'; save(); render(); };
 // ---------- Modes, countries, style ----------
 let toastT;
 function toast(t) { const el = $('toast'); el.textContent = t; el.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(() => el.style.display = 'none', 4000); }
-$('mVac').onclick = () => toast('Vacation mode is next on the list: top-rated places to visit, with ratings and reviews.');
+// ---------- Vacation mode ----------
+// data/vacation.json rows: [id, name, region, lng, lat, score 0-100, editions, sights, safety 0-100 or -1, kind]  (data/build_vac.py)
+// data/vac/{id}.json: { intro, sights: [[name, text, see|do]], url }
+// Booking partner IDs: when you join Booking.com's affiliate programme, put your aid here and every "Book a stay" link earns.
+const PARTNER = { booking: '' };
+let VAC = null, vacOn = false;
+const NB_LAYERS = SOURCES.flatMap(s => [s.id + '-fill', s.id + '-line', s.id + '-sel']);
+const vpanel = $('vpanel'), KEY = $('key').innerHTML;
+function setMode(vac) {
+  vacOn = vac;
+  $('mLive').setAttribute('aria-pressed', !vac); $('mVac').setAttribute('aria-pressed', vac);
+  $('top').hidden = !vac;
+  $('key').innerHTML = vac ? '<span><i style="background:var(--g)"></i>7–10 top place</span><span><i style="background:var(--y)"></i>4–6.9 worth a visit</span><span><i style="background:var(--r)"></i>0–3.9 quieter spot</span>' : KEY;
+  $('q').placeholder = vac ? 'Search a city, town or park' : 'Postcode, ZIP code or town';
+  panel.classList.remove('open'); vpanel.classList.remove('open'); st.sel = null; render(); pin?.remove();
+  showVac();
+  if (vac && !VAC) fetch('data/vacation.json').then(r => r.json()).then(d => { VAC = d; addVac(); showVac(); topList(); });
+  if (vac) { spinning = false; topList(); }
+}
+function addVac() {
+  if (!VAC || map.getSource('vac')) return;
+  map.addSource('vac', { type: 'geojson', data: { type: 'FeatureCollection', features: VAC.map((r, i) => ({ type: 'Feature', id: i,
+    geometry: { type: 'Point', coordinates: [r[3], r[4]] }, properties: { i, n: r[1], s: r[5], v: r[6] } })) } });
+  const col = ['case', ['>=', ['get', 's'], 69.5], COL.g, ['>=', ['get', 's'], 39.5], COL.y, COL.r];
+  map.addLayer({ id: 'vac-dot', type: 'circle', source: 'vac', layout: { 'circle-sort-key': ['get', 's'] },
+    paint: { 'circle-color': col, 'circle-opacity': 0.85, 'circle-stroke-color': '#fff', 'circle-stroke-width': ['case', ['boolean', ['feature-state', 'hover'], false], 2.5, 0.8],
+      'circle-radius': ['interpolate', ['linear'], ['zoom'], 2, ['interpolate', ['linear'], ['get', 's'], 0, 1.5, 100, 5], 8, ['interpolate', ['linear'], ['get', 's'], 0, 4, 100, 11]] } });
+  map.addLayer({ id: 'vac-label', type: 'symbol', source: 'vac', minzoom: 3,
+    layout: { 'text-field': ['concat', ['get', 'n'], '  ', ['number-format', ['/', ['get', 's'], 10], { 'min-fraction-digits': 1, 'max-fraction-digits': 1 }]],
+      'text-font': ['Noto Sans Regular'], 'text-size': 12, 'text-offset': [0, 1.1], 'text-anchor': 'top', 'symbol-sort-key': ['-', 100, ['get', 's']] },
+    paint: { 'text-color': '#eef2fb', 'text-halo-color': '#0b1020', 'text-halo-width': 1.4 } });
+}
+function showVac() {
+  for (const l of NB_LAYERS) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vacOn ? 'none' : 'visible');
+  for (const l of ['vac-dot', 'vac-label']) if (map.getLayer(l)) map.setLayoutProperty(l, 'visibility', vacOn ? 'visible' : 'none');
+}
+map.on('style.load', () => { addVac(); showVac(); });
+function topList() {
+  if (!vacOn || !VAC) return;
+  const b = map.getBounds(), z = map.getZoom();
+  const inView = z < 2.5 ? VAC : VAC.filter(r => b.contains([r[3], r[4]]));
+  const top = inView.slice().sort((a, b) => b[5] - a[5]).slice(0, 12);
+  $('toplist').innerHTML = top.length ? top.map(r => `<li data-id="${esc(r[0])}"><span class="pill" style="background:${COL[band(r[5] / 10)]}">${(r[5] / 10).toFixed(1)}</span><span class="n">${esc(r[1])}<small>${esc(r[2])}</small></span></li>`).join('')
+    : '<li class="small">No places here yet. Zoom out or move the map.</li>';
+}
+map.on('moveend', topList);
+$('toplist').addEventListener('click', e => { const li = e.target.closest('li[data-id]'); if (li) openVac(VAC.find(r => r[0] === li.dataset.id), true); });
+let vhover = null;
+map.on('mousemove', 'vac-dot', e => { const f = e.features[0]; map.getCanvas().style.cursor = 'pointer';
+  if (vhover !== null) map.setFeatureState({ source: 'vac', id: vhover }, { hover: false });
+  vhover = f.id; map.setFeatureState({ source: 'vac', id: vhover }, { hover: true }); });
+map.on('mouseleave', 'vac-dot', () => { map.getCanvas().style.cursor = ''; if (vhover !== null) map.setFeatureState({ source: 'vac', id: vhover }, { hover: false }); vhover = null; });
+map.on('click', 'vac-dot', e => openVac(VAC[e.features[0].properties.i], true));
+const KIND = { city: 'City or town', park: 'Park or nature area', rural: 'Countryside' };
+async function openVac(r, fly) {
+  if (!r) return;
+  vpanel.classList.add('open'); spinning = false;
+  if (fly) map.flyTo({ center: [r[3], r[4]], zoom: Math.max(map.getZoom(), r[9] === 'park' ? 8 : 10), padding: padding(), essential: true });
+  const s = r[5] / 10, b = band(s);
+  const head = `<p class="where">${esc(r[2])} · ${KIND[r[9]] || 'Place'}</p><h2>${esc(r[1])}</h2>
+    <div class="score"><div class="dial" style="background:${COL[b]}">${s.toFixed(1)}</div>
+    <div class="verdict">${{ g: 'Top place to visit', y: 'Worth a visit', r: 'Quieter spot', n: '' }[b]}<small>out of 10, from how famous it is, things to do and safety</small></div></div>`;
+  $('vbody').innerHTML = head + '<p class="fact">Loading the guide…</p>';
+  const d = await fetch(`data/vac/${encodeURIComponent(r[0])}.json`).then(x => x.json()).catch(() => null);
+  const ss = r[8] >= 0 ? `<div class="row"><div class="lab"><span>Safety</span><span>${Math.round(r[8])} / 100</span></div>${bar(r[8], COL[band(r[8] / 10)])}<p class="fact">The Neighbourly safety score for this area, from police records.${/England|Wales/.test(r[2]) ? ' It covers the whole council area, so busy tourist centres aren\'t judged on their few residents.' : ''}</p></div>`
+    : `<div class="row"><div class="lab"><span>Safety</span><span>not scored</span></div><p class="fact">We don't have police figures here yet, so safety counts as average.</p></div>`;
+  const q = encodeURIComponent(`${r[1]}, ${r[2]}`);
+  const book = `https://www.booking.com/searchresults.html?ss=${q}${PARTNER.booking ? '&aid=' + encodeURIComponent(PARTNER.booking) : ''}`;
+  $('vbody').innerHTML = head
+    + `<div class="row"><div class="lab"><span>Known worldwide</span><span>${r[6]} Wikipedia-family editions</span></div></div>`
+    + `<div class="row"><div class="lab"><span>Things to see and do</span><span>${r[7]} listed</span></div></div>` + ss
+    + (d?.intro ? `<h3>Why go</h3><p class="fact">${esc(d.intro)}</p>` : '')
+    + (d?.sights?.length ? `<h3>Top sights and things to do</h3><ul class="sights">${d.sights.map(([n, x]) => `<li><b>${esc(n)}</b>${x ? ' · ' + esc(x) : ''}</li>`).join('')}</ul>` : '')
+    + `<a class="btn" href="${book}" target="_blank" rel="noopener sponsored">Book a stay in ${esc(r[1])}</a>`
+    + (d?.url ? `<a class="btn alt" href="${esc(d.url)}" target="_blank" rel="noopener">Read the full travel guide</a>` : '')
+    + `<h3>Reviews</h3><p class="fact">Reviews from Neighbourly travellers are coming soon.</p>`
+    + `<p class="small">Guide text from <a href="${esc(d?.url || 'https://en.wikivoyage.org/')}" target="_blank" rel="noopener">Wikivoyage</a>, CC BY-SA 4.0, shortened.</p>`;
+}
+$('vclose').onclick = () => vpanel.classList.remove('open');
+$('mVac').onclick = () => { if (!vacOn) setMode(true); };
+$('mLive').onclick = () => { if (vacOn) setMode(false); };
 $('countries').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   spinning = false;
@@ -270,6 +350,11 @@ async function find(q) {
   // Canadian postal code: no free national list yet, so ask for the town
   if (/^[a-z]\d[a-z](\d[a-z]\d)?$/.test(n)) return { none: "Canadian postal codes aren't searchable yet. Type the town or city name instead." };
   if (n.length < 2) return [];
+  if (vacOn && VAC) {
+    const v = VAC.filter(x => norm(x[1]).includes(n)).sort((a, b) => (norm(b[1]) === n) - (norm(a[1]) === n) || (norm(b[1]).startsWith(n)) - (norm(a[1]).startsWith(n)) || b[5] - a[5]).slice(0, 8)
+      .map(x => ({ label: x[1], sub: `${x[2]} · ${(x[5] / 10).toFixed(1)}`, center: [x[3], x[4]], vac: x }));
+    if (v.length) return v;
+  }
   // names: exact, then starts with, then a word starts with, then contains
   const w = q.trim().toLowerCase();
   const rank = x => { const t = norm(x[1]); return t === n ? 0 : t.startsWith(n) ? 1 : x[1].toLowerCase().split(/[^a-z0-9]+/).some(s => s.startsWith(w)) ? 2 : 3; };
@@ -303,9 +388,11 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('form')) {
 
 let pin;
 function pick(h) {
+  if (h.vac) { seq++; clearTimeout(timer); timer = null; goNow = false; hits = []; showSug(); $('q').value = h.label; $('q').blur(); return openVac(h.vac, true); }
   seq++; clearTimeout(timer); timer = null; goNow = false; hits = []; showSug(); $('q').value = h.label; $('q').blur(); spinning = false;
   pin?.remove(); pin = new maplibregl.Marker({ color: '#7cc4ff' }).setLngLat(h.center).addTo(map);
   map.flyTo({ center: h.center, zoom: h.town ? 11 : 13, padding: padding(), essential: true });
+  if (vacOn) return;   // vacation mode: just go there and let the top list update
   // once the map has arrived, find the neighbourhood under the point
   map.once('idle', () => {
     const layers = FILLS.filter(l => map.getLayer(l));

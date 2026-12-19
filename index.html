@@ -33,10 +33,25 @@
     <button class="chip soon" data-c="au">Australia</button>
     <button class="chip live" data-c="us">USA</button>
   </div>
+  <section id="top" hidden>
+    <h3>Top places to visit in view</h3>
+    <ol id="toplist"></ol>
+  </section>
 </header>
 
+<aside id="vpanel" aria-live="polite">
+  <button class="x" id="vclose" aria-label="Close">×</button>
+  <div id="vbody"></div>
+  <details class="note">
+    <summary>How places are rated</summary>
+    <p>The rating out of 10 blends three things. <b>How famous it is</b> (50%): how many language editions of Wikipedia and its sister sites cover the place, where the most-covered place scores highest. <b>Things to see and do</b> (30%): how many sights and activities its Wikivoyage travel guide lists, including a big city's district pages. <b>Safety</b> (20%): the Neighbourly safety score (council area in England and Wales, municipality in Canada, city in the USA); where we have no police figures it counts as average.</p>
+    <p>Place guides and sights are from Wikivoyage, the free travel guide, under the Creative Commons Attribution-ShareAlike licence (CC BY-SA 4.0); places and locations from Wikidata (CC0). </p>
+  </details>
+  <p class="legal"><a href="terms.html">Terms of use</a> · <a href="privacy.html">Privacy</a></p>
+</aside>
+
 <aside id="panel" aria-live="polite">
-  <button id="close" aria-label="Close">×</button>
+  <button class="x" id="close" aria-label="Close">×</button>
   <div id="pbody"></div>
   <h3>How the score is built</h3>
   <div class="seg" role="group" aria-label="What house prices mean to you">
