@@ -10,9 +10,9 @@
 //   p median sale price, ps number of sales, lam council-area median price,
 //   h housing score 0-100 for "cheaper is better" (-1 = too few sales),
 //   t top crime types "Type:count|Type:count", busy 1 = city centre (few residents, many visitors)
+// Map engine: MapLibre GL (free, open source), base map: OpenFreeMap (free, OpenStreetMap data)
+import * as maplibregl from './vendor/maplibre/maplibre-gl.mjs';
 {
-const TOKEN = (window.NEIGHBOURLY_CONFIG || {}).mapboxToken;
-mapboxgl.accessToken = TOKEN;
 
 const $ = id => document.getElementById(id);
 const COL = { g: '#2ecc71', y: '#f4c430', r: '#e8453c', n: '#8a8f98' };
@@ -24,8 +24,8 @@ const gbp = v => money(v);
 // ---------- Scoring (same maths in the map paint and the panel) ----------
 let saved = {};
 try { saved = JSON.parse(localStorage.getItem('nb-prefs') || '{}'); } catch (e) {}
-const st = { w: saved.w ?? 60, mode: saved.mode || 'afford', sel: null, sat: !!saved.sat };
-const save = () => { try { localStorage.setItem('nb-prefs', JSON.stringify({ w: st.w, mode: st.mode, sat: st.sat })); } catch (e) {} };
+const st = { w: saved.w ?? 60, mode: saved.mode || 'afford', sel: null };
+const save = () => { try { localStorage.setItem('nb-prefs', JSON.stringify({ w: st.w, mode: st.mode })); } catch (e) {} };
 
 function score(p) {
   if (p.s < 0) return null;
@@ -48,33 +48,51 @@ function colorExpr() {
 }
 
 // ---------- Map ----------
-const STYLE = { map: 'mapbox://styles/mapbox/standard', sat: 'mapbox://styles/mapbox/standard-satellite' };
-const map = new mapboxgl.Map({
+// stars: drawn once on a canvas behind the map
+{ const c = $('stars'), d = devicePixelRatio || 1, draw = () => {
+    c.width = innerWidth * d; c.height = innerHeight * d; const g = c.getContext('2d');
+    let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;   // same sky every time
+    for (let i = 0; i < innerWidth * innerHeight / 2500; i++) {
+      g.globalAlpha = 0.25 + r() * 0.75; g.fillStyle = r() < 0.15 ? '#cfe0ff' : '#fff';
+      g.beginPath(); g.arc(r() * c.width, r() * c.height, (r() < 0.06 ? 1.4 : 0.7) * d, 0, 7); g.fill();
+    } };
+  draw(); addEventListener('resize', draw); }
+const map = new maplibregl.Map({
   container: 'map',
-  style: st.sat ? STYLE.sat : STYLE.map,
-  projection: 'globe',
-  center: [-2.5, 30], zoom: 1.4,
-  config: { basemap: { lightPreset: 'night', showPointOfInterestLabels: false } },
-  attributionControl: true
+  style: 'https://tiles.openfreemap.org/styles/dark',
+  center: [-2.5, 30], zoom: innerWidth > 900 ? 1.9 : 1.2,
+  attributionControl: { compact: false }
 });
-map.addControl(new mapboxgl.NavigationControl({ showCompass: true }), 'bottom-right');
+map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
 
 const SOURCES = [{ id: 'ew', min: 4, max: 11 }, { id: 'ca', min: 2, max: 8 }, { id: 'us', min: 3, max: 9 }];
 const FILLS = SOURCES.map(s => s.id + '-fill');
 const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 function addLayers() {
-  map.setFog({ color: 'rgb(20,30,60)', 'high-color': 'rgb(36,92,223)', 'horizon-blend': 0.03, 'space-color': 'rgb(2,4,12)', 'star-intensity': 0.7 });
+  map.setProjection({ type: 'globe' });
+  // night-time colours: deep blue sea, slate land, roads a little lighter so streets stay readable
+  const paint = (id, prop, v) => { if (map.getLayer(id)) map.setPaintProperty(id, prop, v); };
+  paint('background', 'background-color', '#1a2130');
+  paint('water', 'fill-color', '#0a1a35'); paint('waterway', 'line-color', '#0a1a35');
+  paint('landuse_park', 'fill-color', '#1c2a2a'); paint('landcover_wood', 'fill-color', '#1c2a2a');
+  paint('landcover_ice_shelf', 'fill-color', '#2b3446'); paint('landcover_glacier', 'fill-color', '#2b3446');
+  paint('aeroway-area', 'fill-color', '#232b3b'); paint('aeroway-runway', 'line-color', '#3a4458'); paint('aeroway-taxiway', 'line-color', '#3a4458');
+  paint('building', 'fill-color', '#232b3b'); paint('building', 'fill-outline-color', '#2c3547');
+  for (const l of map.getStyle().layers) if (l.type === 'line' && /^(highway|road|tunnel|bridge)/.test(l.id) && !/casing/.test(l.id)) paint(l.id, 'line-color', '#3a4458');
+  map.setSky({ 'sky-color': '#0b1a3a', 'horizon-color': '#245cdf', 'fog-color': '#0b1a3a', 'sky-horizon-blend': 0.5, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.5, 'atmosphere-blend': ['interpolate', ['linear'], ['zoom'], 0, 1, 6, 0.6, 9, 0] });
+  // put our shading under the place names so labels stay readable
+  const label = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
   for (const src of SOURCES) {
     const id = src.id;
     if (map.getSource(id)) continue;
     map.addSource(id, { type: 'vector', tiles: [base + `tiles/${id}/{z}/{x}/{y}.pbf`], minzoom: src.min, maxzoom: src.max, promoteId: 'c' });
-    map.addLayer({ id: id + '-fill', type: 'fill', source: id, 'source-layer': 'n', slot: 'middle',
-      paint: { 'fill-color': colorExpr(), 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.6, 0.38], 'fill-emissive-strength': 1 } });
-    map.addLayer({ id: id + '-line', type: 'line', source: id, 'source-layer': 'n', slot: 'middle',
-      paint: { 'line-color': colorExpr(), 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 10, 1.2, 14, 2.2], 'line-opacity': 0.9, 'line-emissive-strength': 1 } });
-    map.addLayer({ id: id + '-sel', type: 'line', source: id, 'source-layer': 'n', slot: 'top',
+    map.addLayer({ id: id + '-fill', type: 'fill', source: id, 'source-layer': 'n',
+      paint: { 'fill-color': colorExpr(), 'fill-opacity': ['case', ['boolean', ['feature-state', 'hover'], false], 0.6, 0.38] } }, label);
+    map.addLayer({ id: id + '-line', type: 'line', source: id, 'source-layer': 'n',
+      paint: { 'line-color': colorExpr(), 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 0.3, 10, 1.2, 14, 2.2], 'line-opacity': 0.9 } }, label);
+    map.addLayer({ id: id + '-sel', type: 'line', source: id, 'source-layer': 'n',
       filter: ['==', ['get', 'c'], st.sel?.c || ''],
-      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 14, 4], 'line-emissive-strength': 1 } });
+      paint: { 'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 4, 1.5, 14, 4] } });
   }
 }
 map.on('style.load', addLayers);
@@ -90,7 +108,7 @@ function repaint() {
 
 // Hover + click
 let hover = null;   // { source, id }
-const pop = new mapboxgl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'nb-pop' });
+const pop = new maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 12, className: 'nb-pop' });
 const unhover = () => { if (hover) map.setFeatureState({ source: hover.source, sourceLayer: 'n', id: hover.id }, { hover: false }); hover = null; };
 for (const layer of FILLS) {
   map.on('mousemove', layer, e => {
@@ -208,17 +226,18 @@ $('countries').addEventListener('click', e => {
   if (go) map.flyTo({ center: go[0], zoom: go[1], essential: true });
   else toast(`${b.textContent.replace(' · soon', '')} is coming soon.`);
 });
-$('style').textContent = st.sat ? 'Map' : 'Satellite';
-$('style').onclick = () => {
-  st.sat = !st.sat; save();
-  $('style').textContent = st.sat ? 'Map' : 'Satellite';
-  map.setStyle(st.sat ? STYLE.sat : STYLE.map, { config: { basemap: { lightPreset: 'night', showPointOfInterestLabels: false } } });
-};
 
-// ---------- Search: our neighbourhood names first, then Mapbox addresses ----------
-let NAMES = [];
-for (const f of ['names', 'names_ca', 'names_us']) fetch(`data/${f}.json`).then(r => r.json()).then(d => { NAMES = NAMES.concat(d); }).catch(() => {});
+// ---------- Search: all on our own files, so it is free and private ----------
+// names*.json rows: [code, name, area, lng, lat, population]; data/pc/{OUTWARD}.json for UK postcodes
+let NAMES = [], BYCODE = new Map();
+for (const f of ['names', 'names_ca', 'names_us']) fetch(`data/${f}.json`).then(r => r.json()).then(d => {
+  NAMES = NAMES.concat(d); for (const x of d) BYCODE.set(x[0], x);
+}).catch(() => {});
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
+const town = c => c.startsWith('USP') || c.startsWith('LA:');   // a whole town, not one of our areas
+const row = x => ({ label: x[1], sub: x[0].startsWith('USP') ? `${x[2]}, USA` : x[0].startsWith('LA:') ? `${x[2]}, UK` : x[2], center: [x[3], x[4]], code: town(x[0]) ? null : x[0], town: town(x[0]) });
+const PC = new Map();   // outward code -> promise of its file
+const pcFile = ow => { if (!PC.has(ow)) PC.set(ow, fetch(`data/pc/${ow}.json`).then(r => r.ok ? r.json() : null).catch(() => null)); return PC.get(ow); };
 let hits = [], hi = 0, seq = 0, timer, goNow = false;
 const sug = $('sug');
 function showSug() {
@@ -226,27 +245,37 @@ function showSug() {
   sug.innerHTML = hits.map((h, i) => `<li role="option" class="${i === hi ? 'on' : ''}" data-i="${i}"><span>${esc(h.label)}</span><small>${esc(h.sub)}</small></li>`).join('');
 }
 function msg(t) { $('msg').textContent = t; }
-async function lookup(q) {
-  const n = norm(q), my = ++seq;
-  // rank: exact name, then starts with, then a word starts with, then contains anywhere
-  const rank = x => { const t = norm(x[1]); return t === n ? 0 : t.startsWith(n) ? 1 : x[1].toLowerCase().split(/[^a-z0-9]+/).some(w => w.startsWith(q.trim().toLowerCase())) ? 2 : 3; };
-  const local = n.length < 2 ? [] : NAMES.filter(x => norm(x[1]).includes(n) || norm(x[2]) === n)
-    .sort((a, b) => rank(a) - rank(b)).slice(0, 4)
-    .map(x => ({ label: x[1], sub: x[2], center: [x[3], x[4]], code: x[0] }));
-  hits = local; hi = 0; showSug();
-  if (q.trim().length < 3 || !TOKEN) { if (goNow && hits.length) { goNow = false; pick(hits[0]); } return; }
-  try {
-    const u = `https://api.mapbox.com/search/geocode/v6/forward?q=${encodeURIComponent(q)}&country=gb,ca,us&autocomplete=true&limit=5&access_token=${TOKEN}`;
-    const d = await (await fetch(u)).json();
-    if (my !== seq) return;
-    const geo = (d.features || []).map(f => ({ label: f.properties.name, sub: f.properties.place_formatted || '', center: f.geometry.coordinates }));
-    hits = [...local, ...geo].slice(0, 8); hi = 0; showSug();
-    if (goNow && hits.length) { goNow = false; return pick(hits[0]); }
-    goNow = false;
-    if (!hits.length) msg('No match. Try a full postcode or ZIP, or a street and town.');
-  } catch (e) { goNow = false; if (!hits.length) msg('Search is offline right now. Try again in a moment.'); }
+async function find(q) {
+  const raw = q.trim().toUpperCase().replace(/\s+/g, ' '), n = norm(q);
+  // UK postcode, whole ("SW1A 1AA") or just the first half ("SW1A")
+  const uk = raw.replace(/ /g, '').match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})?$/);
+  if (uk) {
+    const f = await pcFile(uk[1]);
+    if (f && uk[2]) { const i = f.p[uk[2]]; const x = i != null && BYCODE.get(f.m[i]);
+      return x ? [{ ...row(x), label: `${uk[1]} ${uk[2]}`, sub: `${x[1]}, ${x[2]}` }] : { none: "We couldn't find that postcode. Check it, or try the first half (like SW1A)." }; }
+    if (f) return f.m.map(c => BYCODE.get(c)).filter(Boolean).slice(0, 8).map(x => ({ ...row(x), sub: `${uk[1]} · ${x[2]}` }));
+    if (/^(AB|DD|DG|EH|FK|G|HS|IV|KA|KW|KY|ML|PA|PH|TD|ZE|BT)\d/.test(raw)) return { none: 'Scotland and Northern Ireland are coming soon.' };
+  }
+  // US ZIP
+  if (/^\d{5}$/.test(n)) { const x = BYCODE.get('US' + n); return x ? [{ ...row(x), sub: `ZIP code · ${x[2]}` }] : { none: "We don't have that ZIP code." }; }
+  // Canadian postal code: no free national list yet, so ask for the town
+  if (/^[a-z]\d[a-z](\d[a-z]\d)?$/.test(n)) return { none: "Canadian postal codes aren't searchable yet. Type the town or city name instead." };
+  if (n.length < 2) return [];
+  // names: exact, then starts with, then a word starts with, then contains
+  const w = q.trim().toLowerCase();
+  const rank = x => { const t = norm(x[1]); return t === n ? 0 : t.startsWith(n) ? 1 : x[1].toLowerCase().split(/[^a-z0-9]+/).some(s => s.startsWith(w)) ? 2 : 3; };
+  const m = NAMES.filter(x => norm(x[1]).includes(n) || norm(x[2]) === n).sort((a, b) => rank(a) - rank(b) || (b[5] || 0) - (a[5] || 0)).slice(0, 8).map(row);
+  return m.length ? m : { none: 'No match. Try a postcode, ZIP code or town name.' };
 }
-$('q').addEventListener('input', e => { msg(''); goNow = false; clearTimeout(timer); timer = setTimeout(() => { timer = null; lookup(e.target.value); }, 200); });
+async function lookup(q) {
+  const my = ++seq, r = await find(q);
+  if (my !== seq) return;
+  hits = Array.isArray(r) ? r : []; hi = 0; showSug();
+  if (!Array.isArray(r)) msg(r.none);
+  if (goNow && hits.length) pick(hits[0]);
+  goNow = false;
+}
+$('q').addEventListener('input', e => { msg(''); goNow = false; clearTimeout(timer); timer = setTimeout(() => { timer = null; lookup(e.target.value); }, 150); });
 $('q').addEventListener('keydown', e => {
   if (!hits.length) return;
   if (e.key === 'ArrowDown') { hi = (hi + 1) % hits.length; showSug(); e.preventDefault(); }
@@ -266,11 +295,13 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('form')) {
 let pin;
 function pick(h) {
   seq++; clearTimeout(timer); timer = null; goNow = false; hits = []; showSug(); $('q').value = h.label; $('q').blur(); spinning = false;
-  pin?.remove(); pin = new mapboxgl.Marker({ color: '#7cc4ff' }).setLngLat(h.center).addTo(map);
-  map.flyTo({ center: h.center, zoom: 13, padding: padding(), essential: true });
+  pin?.remove(); pin = new maplibregl.Marker({ color: '#7cc4ff' }).setLngLat(h.center).addTo(map);
+  map.flyTo({ center: h.center, zoom: h.town ? 11 : 13, padding: padding(), essential: true });
   // once the map has arrived, find the neighbourhood under the point
   map.once('idle', () => {
-    const f = map.queryRenderedFeatures(map.project(h.center), { layers: FILLS.filter(l => map.getLayer(l)) })[0];
+    const layers = FILLS.filter(l => map.getLayer(l));
+    const byCode = h.code && map.queryRenderedFeatures({ layers, filter: ['==', ['get', 'c'], h.code] })[0];
+    const f = byCode || map.queryRenderedFeatures(map.project(h.center), { layers })[0];
     if (f) select(f.properties);
     else msg('That place is outside the areas we cover so far: England, Wales, Canada and the USA.');
   });

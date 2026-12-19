@@ -1,8 +1,10 @@
 :root{color-scheme:dark;--ink:#eef2fb;--dim:#9aa6bf;--panel:rgba(10,16,32,.9);--line:rgba(255,255,255,.14);--accent:#7cc4ff;--g:#2ecc71;--y:#f4c430;--r:#e8453c;--n:#8a8f98}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
-body{background:#02040a;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
+body{background:#02040a radial-gradient(ellipse at 50% 50%,#0b1430 0%,#02040a 70%);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow:hidden}
 #map{position:fixed;inset:0}
+/* stars behind the globe */
+#stars{position:fixed;inset:0;pointer-events:none}
 header{position:fixed;top:16px;left:16px;z-index:5;width:min(420px,calc(100% - 32px))}
 h1{font:700 34px/1.05 Sora,Inter,sans-serif;margin:0 0 10px;letter-spacing:-.01em;text-shadow:0 2px 12px rgba(0,0,0,.6)}
 h1 b{color:var(--accent)}
@@ -51,7 +53,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 .wl{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);margin-top:-6px}
 .note{font-size:13px;color:var(--dim);border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
 .note summary{cursor:pointer;min-height:32px;color:var(--ink)}
-.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{z-index:3}
+.maplibregl-ctrl-bottom-left,.maplibregl-ctrl-bottom-right{z-index:3}
 @media(max-width:900px){
   h1{font-size:26px;margin-bottom:8px}
   #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%;transform:translateY(calc(100% + 24px))}

@@ -7,10 +7,11 @@
 <meta name="description" content="Neighbourly: a 3D globe for finding the best places to live. Every neighbourhood is rated out of 10 and shaded red, yellow or green from official crime and house price data.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
-<link href="https://api.mapbox.com/mapbox-gl-js/v3.36.1/mapbox-gl.css" rel="stylesheet">
+<link href="vendor/maplibre/maplibre-gl.css" rel="stylesheet">
 <link href="style.css" rel="stylesheet">
 </head>
 <body>
+<canvas id="stars" aria-hidden="true"></canvas>
 <div id="map"></div>
 
 <header>
@@ -21,7 +22,7 @@
   </div>
   <form id="f" autocomplete="off" role="search">
     <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-    <input id="q" type="search" placeholder="Address, postcode, ZIP or town" aria-label="Search address, postcode or neighbourhood">
+    <input id="q" type="search" placeholder="Postcode, ZIP code or town" aria-label="Search address, postcode or neighbourhood">
     <ul id="sug" role="listbox"></ul>
   </form>
   <p id="msg"></p>
@@ -33,10 +34,6 @@
     <button class="chip live" data-c="us">USA</button>
   </div>
 </header>
-
-<div id="tools">
-  <button id="style" class="chip">Satellite</button>
-</div>
 
 <aside id="panel" aria-live="polite">
   <button id="close" aria-label="Close">×</button>
@@ -66,8 +63,6 @@
 <div id="key"><span><i style="background:var(--g)"></i>7–10 great</span><span><i style="background:var(--y)"></i>4–6.9 okay</span><span><i style="background:var(--r)"></i>0–3.9 poor</span><span><i style="background:var(--n)"></i>no data</span></div>
 <div id="toast" role="status"></div>
 
-<script src="https://api.mapbox.com/mapbox-gl-js/v3.36.1/mapbox-gl.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

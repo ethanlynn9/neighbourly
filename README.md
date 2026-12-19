@@ -33,8 +33,8 @@ Scores are general information, not advice on where to live or invest.
 
 ## Files
 
-- `index.html`, `style.css`, `app.js`: the site (Mapbox GL JS globe)
-- `config.js`: Mapbox public token. Restrict it to the site's URL in Mapbox → Access tokens.
+- `index.html`, `style.css`, `app.js`: the site. The globe is MapLibre GL JS (in `vendor/maplibre/`, BSD licence) with OpenFreeMap's free OpenStreetMap map, so there is no map bill and no API key.
+- `data/pc/`, `data/names*.json`: our own search files (UK postcodes, US ZIPs and towns, Canadian municipalities), built by `data/build_search.py`. Search never leaves the site.
 - `tiles/ew/`: vector tiles of the neighbourhoods with their scores
 - `data/names.json`: neighbourhood names for search
 - `tiles/ca/`, `tiles/us/`, `data/names_ca.json`, `data/names_us.json`: Canada and USA
