@@ -241,7 +241,7 @@ function setMode(vac) {
   $('top').hidden = !vac;
   $('key').innerHTML = vac ? '<span><i style="background:var(--g)"></i>7–10 top place</span><span><i style="background:var(--y)"></i>4–6.9 worth a visit</span><span><i style="background:var(--r)"></i>0–3.9 quieter spot</span>' : KEY;
   $('q').placeholder = vac ? 'Search a city, town or park' : 'Postcode, ZIP code or town';
-  panel.classList.remove('open'); vpanel.classList.remove('open'); st.sel = null; render(); pin?.remove();
+  panel.classList.remove('open'); vpanel.classList.remove('open'); document.body.classList.remove('vopen'); st.sel = null; render(); pin?.remove();
   showVac();
   if (vac && !VAC) fetch('data/vacation.json').then(r => r.json()).then(d => { VAC = d; addVac(); showVac(); topList(); });
   if (vac) { spinning = false; topList(); }
@@ -283,7 +283,7 @@ map.on('click', 'vac-dot', e => openVac(VAC[e.features[0].properties.i], true));
 const KIND = { city: 'City or town', park: 'Park or nature area', rural: 'Countryside' };
 async function openVac(r, fly) {
   if (!r) return;
-  vpanel.classList.add('open'); spinning = false;
+  vpanel.classList.add('open'); document.body.classList.add('vopen'); spinning = false;
   if (fly) map.flyTo({ center: [r[3], r[4]], zoom: Math.max(map.getZoom(), r[9] === 'park' ? 8 : 10), padding: padding(), essential: true });
   const s = r[5] / 10, b = band(s);
   const head = `<p class="where">${esc(r[2])} · ${KIND[r[9]] || 'Place'}</p><h2>${esc(r[1])}</h2>
@@ -305,7 +305,7 @@ async function openVac(r, fly) {
     + `<h3>Reviews</h3><p class="fact">Reviews from Neighbourly travellers are coming soon.</p>`
     + `<p class="small">Guide text from <a href="${esc(d?.url || 'https://en.wikivoyage.org/')}" target="_blank" rel="noopener">Wikivoyage</a>, CC BY-SA 4.0, shortened.</p>`;
 }
-$('vclose').onclick = () => vpanel.classList.remove('open');
+$('vclose').onclick = () => { vpanel.classList.remove('open'); document.body.classList.remove('vopen'); };
 $('mVac').onclick = () => { if (!vacOn) setMode(true); };
 $('mLive').onclick = () => { if (vacOn) setMode(false); };
 $('countries').addEventListener('click', e => {
