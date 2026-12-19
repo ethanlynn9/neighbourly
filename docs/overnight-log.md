@@ -37,3 +37,8 @@ Done
 
 Needs you
 - Read docs/legal-checklist.md, the "You" section.
+
+## Session 4 (19 Dec, 15:30 UTC)
+- **Compare two areas:** open an area, tap "Compare", then tap or search another. A side-by-side table shows score, safety, housing and typical price.
+- **Welcome card:** first-time visitors get four quick tips. It is shown once only (remembered on the device) and never when someone opens a shared link.
+- **Needs you:** approve the Australia data hosts, apply to the partner programmes (Stay22, GetYourGuide, Travelpayouts) and send the IDs, and read the "You" list in docs/legal-checklist.md.

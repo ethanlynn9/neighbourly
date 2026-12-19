@@ -161,6 +161,10 @@ async function openFromHash() {
 map.once('load', openFromHash);
 addEventListener('hashchange', openFromHash);   // a shared link opened while the site is already open
 
+// First visit: a short welcome card (once per device, never on a shared link)
+try { if (!localStorage.getItem('nb-hello') && !location.hash) $('hello').hidden = false; } catch (e) {}
+$('helloOk').onclick = () => { $('hello').hidden = true; try { localStorage.setItem('nb-hello', '1'); } catch (e) {} };
+
 // Gentle spin until someone touches the globe
 let spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function spin() {
@@ -243,10 +247,30 @@ function render() {
     <div class="verdict">${WORD[b]}<small>${s == null ? '' : 'out of 10, from safety and housing'}</small></div></div>`;
   html += p.k === 'ca' ? safetyCA(p) : p.k === 'us' ? safetyUS(p) : safetyEW(p);
   html += p.k === 'ca' ? housingCA(p) : p.k === 'us' ? housingUS(p) : housingEW(p);
-  html += `<button class="btn alt share" type="button">Share this area</button><div id="about"></div>`;
+  if (st.cmp && st.cmp.c !== p.c) html += compareBox(st.cmp, p);
+  html += `<div class="two"><button class="btn alt" id="cmp" type="button">${st.cmp && st.cmp.c === p.c ? 'Picked to compare' : st.cmp ? 'Compare with this instead' : 'Compare with another area'}</button>`
+    + `<button class="btn alt share" type="button">Share</button></div><div id="about"></div>`;
   $('pbody').innerHTML = html;
   about(p, st.at);
 }
+// ---------- Compare two areas ----------
+function compareBox(a, b) {
+  const sc = x => score(x), hs = x => x.h < 0 ? null : st.mode === 'afford' ? x.h : 100 - x.h, sf = x => x.s < 0 ? null : x.s;
+  const cell = (v, d = 0, k = 1) => v == null ? '<td>–</td>' : `<td><span class="pill" style="background:${COL[band(v / k)]}">${(+v).toFixed(d)}</span></td>`;
+  const price = x => x.p ? money(x.p, x.k === 'us' ? '$' : x.k === 'ca' ? 'C$' : '£') : '–';
+  return `<div class="cmp"><h3>Compared</h3><table><tr><th></th><th>${esc(a.n)}</th><th>${esc(b.n)}</th></tr>
+    <tr><td>Score</td>${cell(sc(a), 1)}${cell(sc(b), 1)}</tr>
+    <tr><td>Safety</td>${cell(sf(a), 0, 10)}${cell(sf(b), 0, 10)}</tr>
+    <tr><td>Housing</td>${cell(hs(a), 0, 10)}${cell(hs(b), 0, 10)}</tr>
+    <tr><td>Typical price</td><td>${price(a)}</td><td>${price(b)}</td></tr></table>
+    <button class="linkish" id="cmpx" type="button">Stop comparing</button></div>`;
+}
+$('pbody').addEventListener('click', e => {
+  if (e.target.id === 'cmpx') { st.cmp = null; render(); return; }
+  if (e.target.id !== 'cmp' || !st.sel) return;
+  st.cmp = st.sel; render(); toast('Now tap or search another area to compare.');
+});
+
 // "About this area": the nearest town's travel guide intro and the best places to visit nearby (from Vacation mode's data)
 const km = (a, b) => { const r = Math.PI / 180, x = (b[0] - a[0]) * r * Math.cos((a[1] + b[1]) * r / 2), y = (b[1] - a[1]) * r; return 6371 * Math.hypot(x, y); };
 const loadVac = () => VAC ? Promise.resolve(VAC) : (window._vacP ||= fetch('data/vacation.json').then(r => r.json()).then(d => (VAC = d)));

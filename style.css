@@ -78,3 +78,18 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 .btn.alt{background:transparent;color:var(--ink);border:1px solid var(--line)}
 .small{font-size:12px;color:var(--dim)}
 @media(max-width:900px){#top{max-height:30vh}body.vopen #top,body.vopen #countries{display:none}}
+
+/* compare + onboarding */
+.two{display:flex;gap:8px}.two .btn{flex:1;margin:12px 0 4px}
+.cmp{border:1px solid var(--line);border-radius:14px;padding:4px 12px 10px;margin:8px 0 4px;background:rgba(124,196,255,.06)}
+.cmp table{width:100%;border-collapse:collapse;font-size:14px}
+.cmp th{font-weight:600;text-align:left;padding:4px 4px;line-height:1.2;vertical-align:bottom}
+.cmp td{padding:5px 4px;color:var(--dim)}
+.linkish{background:none;border:0;color:var(--accent);padding:6px 0;font-size:13px;min-height:32px}
+#hello{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:7;width:min(460px,calc(100% - 24px));background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px;backdrop-filter:blur(12px);box-shadow:0 10px 40px rgba(0,0,0,.5);animation:rise .6s ease}
+#hello h3{margin:0 0 6px;font:600 17px Sora,Inter,sans-serif}
+#hello ul{margin:0 0 10px;padding-left:18px;color:var(--dim);font-size:14px}
+#hello li{margin:3px 0}
+#hello .btn{margin:4px 0 0}
+@keyframes rise{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+@media(prefers-reduced-motion:reduce){#hello{animation:none}}
