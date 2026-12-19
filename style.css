@@ -52,7 +52,7 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 .note{font-size:13px;color:var(--dim);border-top:1px solid var(--line);margin-top:18px;padding-top:12px}
 .note summary{cursor:pointer;min-height:32px;color:var(--ink)}
 .mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{z-index:3}
-@media(max-width:760px){
+@media(max-width:900px){
   h1{font-size:26px;margin-bottom:8px}
   #panel{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:62%;transform:translateY(calc(100% + 24px))}
   #key{left:8px;right:auto;bottom:30px}

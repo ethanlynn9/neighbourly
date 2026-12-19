@@ -148,7 +148,7 @@ function select(p, fly) {
   if (fly) map.flyTo({ center: fly, zoom: Math.max(map.getZoom(), 12.5), padding: padding(), essential: true });
   render();
 }
-function padding() { return innerWidth >= 760 ? { right: 420, left: 0, top: 0, bottom: 0 } : { bottom: innerHeight * 0.55, top: 0, left: 0, right: 0 }; }
+function padding() { return innerWidth > 900 ? { right: 420, left: 0, top: 0, bottom: 0 } : { bottom: innerHeight * 0.55, top: 0, left: 0, right: 0 }; }
 $('close').onclick = () => { panel.classList.remove('open'); st.sel = null; render(); };
 $('w').addEventListener('input', e => { st.w = +e.target.value; save(); render(); });
 $('pAfford').onclick = () => { st.mode = 'afford'; save(); render(); };
