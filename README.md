@@ -27,7 +27,9 @@ Known gaps are shown, never guessed:
 | Population | ONS mid-2025 MSOA estimates | mid-2025 |
 | Postcode lookup | ONS postcode → MSOA best fit | latest |
 
-Contains public sector information licensed under the Open Government Licence v3.0. Contains HM Land Registry data © Crown copyright and database right 2026. Contains OS data © Crown copyright and database right 2026.
+Contains public sector information licensed under the Open Government Licence v3.0. Contains HM Land Registry data © Crown copyright and database right 2026. Contains OS data © Crown copyright and database right 2026. Contains Royal Mail data © Royal Mail copyright and database right 2026. Contains National Statistics data © Crown copyright and database right 2026.
+
+Scores are general information, not advice on where to live or invest.
 
 ## Files
 
