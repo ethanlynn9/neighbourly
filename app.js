@@ -142,6 +142,25 @@ map.on('click', e => {
   map.flyTo({ center: e.lngLat, zoom: z < 3 ? 6 : 9, duration: 2200, essential: true });
 });
 
+// ---------- Shareable links: #area=CODE or #place=ID ----------
+function setHash(h) { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); }
+document.addEventListener('click', async e => {
+  if (!e.target.closest('.share')) return;
+  const title = document.querySelector(e.target.closest('#vpanel') ? '#vbody h2' : '#pbody h2')?.textContent || 'Neighbourly';
+  const data = { title: `${title} on Neighbourly`, url: location.href };
+  try { if (navigator.share) await navigator.share(data); else { await navigator.clipboard.writeText(location.href); toast('Link copied. Paste it anywhere to share.'); } } catch (err) {}
+});
+async function openFromHash() {
+  const m = location.hash.match(/^#(area|place)=(.+)$/); if (!m) return;
+  const id = decodeURIComponent(m[2]);
+  if (m[1] === 'place') { setMode(true); const d = await loadVac(); openVac(d.find(r => r[0] === id), true); return; }
+  if (vacOn) setMode(false);
+  for (let i = 0; i < 50 && !BYCODE.has(id); i++) await new Promise(r => setTimeout(r, 200));   // wait for the names files
+  const x = BYCODE.get(id); if (x) pick({ ...row(x), label: x[1] });
+}
+map.once('load', openFromHash);
+addEventListener('hashchange', openFromHash);   // a shared link opened while the site is already open
+
 // Gentle spin until someone touches the globe
 let spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 function spin() {
@@ -224,7 +243,7 @@ function render() {
     <div class="verdict">${WORD[b]}<small>${s == null ? '' : 'out of 10, from safety and housing'}</small></div></div>`;
   html += p.k === 'ca' ? safetyCA(p) : p.k === 'us' ? safetyUS(p) : safetyEW(p);
   html += p.k === 'ca' ? housingCA(p) : p.k === 'us' ? housingUS(p) : housingEW(p);
-  html += `<div id="about"></div>`;
+  html += `<button class="btn alt share" type="button">Share this area</button><div id="about"></div>`;
   $('pbody').innerHTML = html;
   about(p, st.at);
 }
@@ -252,12 +271,12 @@ async function about(p, at) {
 $('pbody').addEventListener('click', e => { const li = e.target.closest('.nearby li[data-id]'); if (!li) return;
   const r = VAC.find(x => x[0] === li.dataset.id); setMode(true); openVac(r, true); });
 function select(p, fly, at) {
-  st.sel = p; st.at = at || fly || st.at; panel.classList.add('open'); spinning = false;
+  st.sel = p; st.at = at || fly || st.at; panel.classList.add('open'); spinning = false; setHash('area=' + p.c);
   if (fly) map.flyTo({ center: fly, zoom: Math.max(map.getZoom(), 12.5), padding: padding(), essential: true });
   render();
 }
 function padding() { return innerWidth > 900 ? { right: 420, left: 0, top: 0, bottom: 0 } : { bottom: innerHeight * 0.55, top: 0, left: 0, right: 0 }; }
-$('close').onclick = () => { panel.classList.remove('open'); st.sel = null; render(); };
+$('close').onclick = () => { panel.classList.remove('open'); st.sel = null; render(); setHash(''); };
 $('w').addEventListener('input', e => { st.w = +e.target.value; save(); render(); });
 $('pAfford').onclick = () => { st.mode = 'afford'; save(); render(); };
 $('pPrest').onclick = () => { st.mode = 'prestige'; save(); render(); };
@@ -268,8 +287,16 @@ function toast(t) { const el = $('toast'); el.textContent = t; el.style.display 
 // ---------- Vacation mode ----------
 // data/vacation.json rows: [id, name, region, lng, lat, score 0-100, editions, sights, safety 0-100 or -1, kind]  (data/build_vac.py)
 // data/vac/{id}.json: { intro, sights: [[name, text, see|do]], url }
-// Booking partner IDs: when you join Booking.com's affiliate programme, put your aid here and every "Book a stay" link earns.
-const PARTNER = { booking: '' };
+// ---- Partner links: fill in an ID once a programme approves you, and every button using it starts earning ----
+// booking:      Booking.com affiliate ID ("aid")
+// getyourguide: GetYourGuide partner ID ("partner_id")
+// stay22:       Stay22 affiliate ID ("aid"); when set, "Book a stay" goes through Stay22 instead of straight to Booking.com
+//               (check the link format in your Stay22 dashboard when you get it)
+const PARTNER = { booking: '', getyourguide: '', stay22: '' };
+const stayLink = (name, region, lat, lng) => PARTNER.stay22
+  ? `https://www.stay22.com/allez/roam?aid=${encodeURIComponent(PARTNER.stay22)}&address=${encodeURIComponent(`${name}, ${region}`)}&lat=${lat}&lng=${lng}`
+  : `https://www.booking.com/searchresults.html?ss=${encodeURIComponent(`${name}, ${region}`)}${PARTNER.booking ? '&aid=' + encodeURIComponent(PARTNER.booking) : ''}`;
+const toursLink = name => `https://www.getyourguide.com/s/?q=${encodeURIComponent(name)}${PARTNER.getyourguide ? '&partner_id=' + encodeURIComponent(PARTNER.getyourguide) : ''}`;
 let VAC = null, vacOn = false;
 const NB_LAYERS = SOURCES.flatMap(s => [s.id + '-fill', s.id + '-line', s.id + '-sel']);
 const vpanel = $('vpanel'), KEY = $('key').innerHTML;
@@ -281,7 +308,7 @@ function setMode(vac) {
   $('q').placeholder = vac ? 'Search a city, town or park' : 'Postcode, ZIP code or town';
   panel.classList.remove('open'); vpanel.classList.remove('open'); document.body.classList.remove('vopen'); st.sel = null; render(); pin?.remove();
   showVac();
-  if (vac && !VAC) fetch('data/vacation.json').then(r => r.json()).then(d => { VAC = d; addVac(); showVac(); topList(); });
+  if (vac && !map.getSource('vac')) loadVac().then(() => { addVac(); showVac(); topList(); });
   if (vac) { spinning = false; topList(); }
 }
 function addVac() {
@@ -321,7 +348,7 @@ map.on('click', 'vac-dot', e => openVac(VAC[e.features[0].properties.i], true));
 const KIND = { city: 'City or town', park: 'Park or nature area', rural: 'Countryside' };
 async function openVac(r, fly) {
   if (!r) return;
-  vpanel.classList.add('open'); document.body.classList.add('vopen'); spinning = false;
+  vpanel.classList.add('open'); document.body.classList.add('vopen'); spinning = false; setHash('place=' + r[0]);
   if (fly) map.flyTo({ center: [r[3], r[4]], zoom: Math.max(map.getZoom(), r[9] === 'park' ? 8 : 10), padding: padding(), essential: true });
   const s = r[5] / 10, b = band(s);
   const head = `<p class="where">${esc(r[2])} · ${KIND[r[9]] || 'Place'}</p><h2>${esc(r[1])}</h2>
@@ -331,19 +358,20 @@ async function openVac(r, fly) {
   const d = await fetch(`data/vac/${encodeURIComponent(r[0])}.json`).then(x => x.json()).catch(() => null);
   const ss = r[8] >= 0 ? `<div class="row"><div class="lab"><span>Safety</span><span>${Math.round(r[8])} / 100</span></div>${bar(r[8], COL[band(r[8] / 10)])}<p class="fact">The Neighbourly safety score for this area, from police records.${/England|Wales/.test(r[2]) ? ' It covers the whole council area, so busy tourist centres aren\'t judged on their few residents.' : ''}</p></div>`
     : `<div class="row"><div class="lab"><span>Safety</span><span>not scored</span></div><p class="fact">We don't have police figures here yet, so safety counts as average.</p></div>`;
-  const q = encodeURIComponent(`${r[1]}, ${r[2]}`);
-  const book = `https://www.booking.com/searchresults.html?ss=${q}${PARTNER.booking ? '&aid=' + encodeURIComponent(PARTNER.booking) : ''}`;
+  const book = stayLink(r[1], r[2], r[4], r[3]);
   $('vbody').innerHTML = head
     + `<div class="row"><div class="lab"><span>Known worldwide</span><span>${r[6]} Wikipedia-family editions</span></div></div>`
     + `<div class="row"><div class="lab"><span>Things to see and do</span><span>${r[7]} listed</span></div></div>` + ss
     + (d?.intro ? `<h3>Why go</h3><p class="fact">${esc(d.intro)}</p>` : '')
     + (d?.sights?.length ? `<h3>Top sights and things to do</h3><ul class="sights">${d.sights.map(([n, x]) => `<li><b>${esc(n)}</b>${x ? ' · ' + esc(x) : ''}</li>`).join('')}</ul>` : '')
-    + `<a class="btn" href="${book}" target="_blank" rel="noopener sponsored">Book a stay in ${esc(r[1])}</a>`
+    + `<a class="btn" href="${esc(book)}" target="_blank" rel="noopener sponsored">Book a stay in ${esc(r[1])}</a>`
+    + `<a class="btn alt" href="${esc(toursLink(r[1]))}" target="_blank" rel="noopener sponsored">Find tours and things to do</a>`
     + (d?.url ? `<a class="btn alt" href="${esc(d.url)}" target="_blank" rel="noopener">Read the full travel guide</a>` : '')
+    + `<button class="btn alt share" type="button">Share ${esc(r[1])}</button>`
     + `<h3>Reviews</h3><p class="fact">Reviews from Neighbourly travellers are coming soon.</p>`
     + `<p class="small">Guide text from <a href="${esc(d?.url || 'https://en.wikivoyage.org/')}" target="_blank" rel="noopener">Wikivoyage</a>, CC BY-SA 4.0, shortened.</p>`;
 }
-$('vclose').onclick = () => { vpanel.classList.remove('open'); document.body.classList.remove('vopen'); };
+$('vclose').onclick = () => { vpanel.classList.remove('open'); document.body.classList.remove('vopen'); setHash(''); };
 $('mVac').onclick = () => { if (!vacOn) setMode(true); };
 $('mLive').onclick = () => { if (vacOn) setMode(false); };
 $('countries').addEventListener('click', e => {

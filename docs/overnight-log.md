@@ -26,3 +26,14 @@ Needs you
 Next
 - Australia neighbourhoods (needs the Australian Bureau of Statistics and state police data hosts allowed: ask in the morning).
 - Partner-link slots and docs/money-plan.md; docs/legal-checklist.md.
+
+## Session 3 (19 Dec, 12:30 UTC)
+Done
+- Partner links ready: "Book a stay" (Booking.com, or Stay22 once its ID is set) and a new "Find tours and things to do" button (GetYourGuide). IDs go in `PARTNER` near the top of the Vacation section of `app.js`.
+- Terms and privacy updated for both kinds of partner link.
+- docs/money-plan.md: every way to earn, with realistic numbers (travel affiliates are small at first; moving and mortgage leads and a premium tier are the big ones).
+- docs/legal-checklist.md: what is done on the site and what only you can do (contact email, who runs it, age, partner terms, Zillow terms, taxes, when to get a lawyer).
+- Shareable links: every neighbourhood and place now has its own address (for example .../neighbourly/#place=Kyoto) and a Share button (the phone's share sheet, or copy the link).
+
+Needs you
+- Read docs/legal-checklist.md, the "You" section.
