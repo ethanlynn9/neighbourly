@@ -131,8 +131,16 @@ for (const layer of FILLS) {
     pop.setLngLat(e.lngLat).setHTML(`<b>${esc(f.properties.n)}</b><br>${s == null ? 'No data' : s.toFixed(1) + ' / 10'}`).addTo(map);
   });
   map.on('mouseleave', layer, () => { map.getCanvas().style.cursor = ''; unhover(); pop.remove(); });
-  map.on('click', layer, e => { const f = e.features[0]; if (f) select(f.properties); });
+  map.on('click', layer, e => { if (map.getZoom() < 5) return; const f = e.features[0]; if (f) select(f.properties, null, [e.lngLat.lng, e.lngLat.lat]); });
 }
+
+// Zoomed out: a tap or click on the earth flies down to that spot
+map.on('click', e => {
+  const z = map.getZoom(); if (z >= 5) return;
+  if (vacOn && map.getLayer('vac-dot') && map.queryRenderedFeatures(e.point, { layers: ['vac-dot'] }).length) return;
+  spinning = false;
+  map.flyTo({ center: e.lngLat, zoom: z < 3 ? 6 : 9, duration: 2200, essential: true });
+});
 
 // Gentle spin until someone touches the globe
 let spinning = !matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -211,10 +219,35 @@ function render() {
     <div class="verdict">${WORD[b]}<small>${s == null ? '' : 'out of 10, from safety and housing'}</small></div></div>`;
   html += p.k === 'ca' ? safetyCA(p) : p.k === 'us' ? safetyUS(p) : safetyEW(p);
   html += p.k === 'ca' ? housingCA(p) : p.k === 'us' ? housingUS(p) : housingEW(p);
+  html += `<div id="about"></div>`;
   $('pbody').innerHTML = html;
+  about(p, st.at);
 }
-function select(p, fly) {
-  st.sel = p; panel.classList.add('open'); spinning = false;
+// "About this area": the nearest town's travel guide intro and the best places to visit nearby (from Vacation mode's data)
+const km = (a, b) => { const r = Math.PI / 180, x = (b[0] - a[0]) * r * Math.cos((a[1] + b[1]) * r / 2), y = (b[1] - a[1]) * r; return 6371 * Math.hypot(x, y); };
+const loadVac = () => VAC ? Promise.resolve(VAC) : (window._vacP ||= fetch('data/vacation.json').then(r => r.json()).then(d => (VAC = d)));
+let aboutSeq = 0;
+async function about(p, at) {
+  const my = ++aboutSeq, el = () => my === aboutSeq && $('about');
+  let html = p.pop ? `<p class="fact">About ${Number(p.pop).toLocaleString()} people live here (ONS, mid-2025).</p>` : '';
+  if (!at) { if (el()) el().innerHTML = html; return; }
+  const d = await loadVac().catch(() => null); if (!d || !el()) return;
+  const near = d.map(r => [r, km(at, [r[3], r[4]])]).filter(x => x[1] < 40).sort((a, b) => a[1] - b[1]);
+  const town = near.find(x => x[1] < 12 && x[0][9] === 'city');
+  if (town) {
+    const g = await fetch(`data/vac/${encodeURIComponent(town[0][0])}.json`).then(r => r.json()).catch(() => null);
+    if (!el()) return;
+    if (g?.intro) html += `<h3>About ${esc(town[0][1])}</h3><p class="fact">${esc(g.intro)}</p><p class="small">From <a href="${esc(g.url)}" target="_blank" rel="noopener">Wikivoyage</a>, CC BY-SA 4.0.</p>`;
+  }
+  const best = near.slice().sort((a, b) => b[0][5] - a[0][5]).slice(0, 4);
+  if (best.length) html += `<h3>Places to visit nearby</h3><ul class="nearby">${best.map(([r, k]) =>
+    `<li data-id="${esc(r[0])}"><span class="pill" style="background:${COL[band(r[5] / 10)]}">${(r[5] / 10).toFixed(1)}</span><span class="n">${esc(r[1])}<small>${k < 1 ? 'right here' : Math.round(k) + ' km away'}</small></span></li>`).join('')}</ul>`;
+  el().innerHTML = html;
+}
+$('pbody').addEventListener('click', e => { const li = e.target.closest('.nearby li[data-id]'); if (!li) return;
+  const r = VAC.find(x => x[0] === li.dataset.id); setMode(true); openVac(r, true); });
+function select(p, fly, at) {
+  st.sel = p; st.at = at || fly || st.at; panel.classList.add('open'); spinning = false;
   if (fly) map.flyTo({ center: fly, zoom: Math.max(map.getZoom(), 12.5), padding: padding(), essential: true });
   render();
 }
@@ -398,7 +431,7 @@ function pick(h) {
     const layers = FILLS.filter(l => map.getLayer(l));
     const byCode = h.code && map.queryRenderedFeatures({ layers, filter: ['==', ['get', 'c'], h.code] })[0];
     const f = byCode || map.queryRenderedFeatures(map.project(h.center), { layers })[0];
-    if (f) select(f.properties);
+    if (f) select(f.properties, null, h.center);
     else msg('That place is outside the areas we cover so far: England, Wales, Canada and the USA.');
   });
 }
