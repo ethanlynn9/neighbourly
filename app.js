@@ -265,7 +265,7 @@ document.addEventListener('pointerdown', e => { if (!e.target.closest('form')) {
 
 let pin;
 function pick(h) {
-  hits = []; showSug(); $('q').value = h.label; $('q').blur(); spinning = false;
+  seq++; clearTimeout(timer); timer = null; goNow = false; hits = []; showSug(); $('q').value = h.label; $('q').blur(); spinning = false;
   pin?.remove(); pin = new mapboxgl.Marker({ color: '#7cc4ff' }).setLngLat(h.center).addTo(map);
   map.flyTo({ center: h.center, zoom: 13, padding: padding(), essential: true });
   // once the map has arrived, find the neighbourhood under the point
