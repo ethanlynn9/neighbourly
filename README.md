@@ -2,8 +2,8 @@
 
 A 3D globe for finding good places to live. Every neighbourhood is shaded red, yellow or green and scored out of 10 from official crime and house price data.
 
-**Live now:** England and Wales, 7,264 neighbourhoods.
-**Next:** Vacation mode, Scotland, Canada, Australia, USA.
+**Live now:** England and Wales (7,264 neighbourhoods), Canada (5,161 municipalities), USA (33,791 ZIP codes).
+**Next:** Vacation mode, Scotland, Australia.
 
 ## How the score works
 
@@ -37,4 +37,12 @@ Scores are general information, not advice on where to live or invest.
 - `config.js`: Mapbox public token. Restrict it to the site's URL in Mapbox → Access tokens.
 - `tiles/ew/`: vector tiles of the neighbourhoods with their scores
 - `data/names.json`: neighbourhood names for search
-- `data/`: scripts that rebuild everything: `fetch_uk.sh`, `postcodes_uk.py`, `crime_uk.py`, `build_uk.py`
+- `tiles/ca/`, `tiles/us/`, `data/names_ca.json`, `data/names_us.json`: Canada and USA
+- `data/`: scripts that rebuild everything: `fetch_uk.sh`, `postcodes_uk.py`, `crime_uk.py`, `build_uk.py`, `build_ca.py`, `build_us.py` (each script's header lists its sources)
+
+## Canada and USA
+
+- **Canada**, by municipality: safety is the 2025 Crime Severity Index of the police service for that place (Statistics Canada), ranked against every Canadian police area. Places without their own figures use their regional force, their metro area, or (shown as an estimate) the nearest rural detachment. Housing is the 2021 Census median owner-estimated value against the province; only published for places of 5,000+.
+- **USA**, by ZIP: safety is 2025 crimes per 1,000 residents for the city, town or township police covering the ZIP (FBI Table 8), ranked against every reporting force. ZIPs policed only by a county sheriff are grey. Housing is the Zillow Home Value Index (Nov 2026) against the county's median ZIP.
+
+Adapted from Statistics Canada; this does not constitute an endorsement by Statistics Canada of this product. FBI Crime Data Explorer. US Census Bureau. Zillow Home Value Index (ZHVI), Zillow Research.
