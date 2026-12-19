@@ -163,7 +163,9 @@ const safeRow = (p, body) => `<div class="row"><div class="lab"><span>Safety</sp
 const houseRow = (p, body) => { const hs = st.mode === 'afford' ? p.h : 100 - p.h;
   return `<div class="row"><div class="lab"><span>Housing</span><span>${Math.round(hs)} / 100</span></div>${bar(hs, COL[band(hs / 10)])}${body}</div>`; };
 const noHouse = why => `<div class="row"><div class="lab"><span>Housing</span><span>not scored</span></div><p class="fact">${why} So the score uses safety only.</p></div>`;
-const trendTxt = (now, before) => before ? ` ${now <= before ? 'Down' : 'Up'} ${Math.abs(pct(now, before))}% on the year before.` : '';
+// a swing of more than half usually means the police changed how (or how fully) they reported, not real change
+const trendTxt = (now, before) => !before ? '' : Math.abs(pct(now, before)) > 50 ? ' The count changed a lot from the year before, which usually means a change in how crimes were reported, so treat it with care.'
+  : ` ${now <= before ? 'Down' : 'Up'} ${Math.abs(pct(now, before))}% on the year before.`;
 
 function safetyEW(p) {
   if (p.s < 0) return `<p class="warn">No police data here. Greater Manchester Police have not published street-level crime figures to police.uk, so we can't score safety.</p>`;
@@ -195,10 +197,13 @@ function housingCA(p) {
   return houseRow(p, `<p class="fact">Median home value ${money(p.p, 'C$')} (owner estimates, 2021 Census), ${vs(p.p, p.lam)} the ${esc(p.la.split(', ').pop())} median (${money(p.lam, 'C$')}).</p>`);
 }
 function safetyUS(p) {
-  if (p.s < 0) return `<p class="warn">No city or town police figures cover this ZIP. It's probably policed by the county sheriff, whose FBI figures don't come with the population needed to work out a rate.</p>`;
+  if (p.s < 0) return `<p class="warn">No police figures cover this ZIP yet: neither a city or town force nor the county sheriff reported to the FBI with numbers we can use.</p>`;
   const per = n => (n / p.cpop * 1000).toFixed(1);
+  if (p.m === 'sheriff') return safeRow(p, `<p class="fact">${Number(p.rate).toFixed(1)} reported crimes per 1,000 residents in 2025 for the ${esc(p.city.replace(/, \w\w$/, ''))}'s area (${per(p.vio)} violent, ${per(p.pro)} property), covering about ${Number(p.cpop).toLocaleString()} people outside the towns with their own police.
+      Safer than ${Math.round(p.s)}% of US police areas.${trendTxt(p.vio + p.pro, p.pv)}</p>
+      <p class="fact">Countryside areas usually report less crime than cities, partly because there are fewer people and places to target.</p>`);
   return safeRow(p, `<p class="fact">${Number(p.rate).toFixed(0)} reported crimes per 1,000 residents in 2025 for ${esc(p.city)} (${per(p.vio)} violent, ${per(p.pro)} property).
-      Safer than ${Math.round(p.s)}% of US cities and towns.${trendTxt(p.vio + p.pro, p.pv)}</p>
+      Safer than ${Math.round(p.s)}% of US police areas.${trendTxt(p.vio + p.pro, p.pv)}</p>
       <p class="fact">The figure is for the whole of ${esc(p.city)}, not just this ZIP.</p>`);
 }
 function housingUS(p) {

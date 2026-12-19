@@ -44,7 +44,7 @@ Scores are general information, not advice on where to live or invest.
 ## Canada and USA
 
 - **Canada**, by municipality: safety is the 2025 Crime Severity Index of the police service for that place (Statistics Canada), ranked against every Canadian police area. Places without their own figures use their regional force, their metro area, or (shown as an estimate) the nearest rural detachment. Housing is the 2021 Census median owner-estimated value against the province; only published for places of 5,000+.
-- **USA**, by ZIP: safety is 2025 crimes per 1,000 residents for the city, town or township police covering the ZIP (FBI Table 8), ranked against every reporting force. ZIPs policed only by a county sheriff are grey. Housing is the Zillow Home Value Index (Nov 2026) against the county's median ZIP.
+- **USA**, by ZIP: safety is 2025 crimes per 1,000 residents for the city, town or township police covering the ZIP (FBI Table 8), ranked against every reporting force. Outside towns with their own police, the county sheriff's figures are used (FBI Table 10, over the county's population outside those towns). Housing is the Zillow Home Value Index (Nov 2026) against the county's median ZIP.
 
 Adapted from Statistics Canada; this does not constitute an endorsement by Statistics Canada of this product. FBI Crime Data Explorer. US Census Bureau. Zillow Home Value Index (ZHVI), Zillow Research.
 

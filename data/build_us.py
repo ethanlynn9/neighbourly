@@ -9,12 +9,13 @@ Inputs in RAW:
 Safety: violent + property crimes per 1,000 residents reported by the police force for the city,
 town or township the ZIP's centre falls in (or a city-county force such as Las Vegas Metro), ranked
 against every reporting US force (100 = lowest rate). ZIPs policed only by a county sheriff show no
-data: Table 10 gives sheriffs' crime counts without the population needed for a rate.
+data: unless the county sheriff reports to the FBI (Table 10); then the sheriff's crimes are divided by the
+county's population outside the cities and townships that have their own force (Census 2024 estimates, sub-est2024.csv).
 Housing: the ZIP's Zillow typical home value against the median ZIP in the same county.
 
 Run: python3 data/build_us.py RAW
 """
-import sys, os, re, json, math, bisect, statistics, subprocess, unicodedata, collections
+import sys, os, re, csv, json, math, bisect, statistics, subprocess, unicodedata, collections
 import pandas as pd, shapefile
 from shapely.geometry import shape
 from shapely.strtree import STRtree
@@ -80,13 +81,45 @@ for a, shp in layer(f'{RAW}/cousub/cb_2024_us_cousub_500k.shp'):
     st = FIPS[a['STATEFP']]; county = norm(a['NAMELSADCO'].replace(' County', ''))
     k = want.get((st, norm(a['NAME']), county)) or want.get((st, norm(a['NAME']), None))
     if k: cg.append(shape(shp.__geo_interface__)); ck.append(k); used.add(k)
-kg, kk = [], []
+# ---- county sheriffs (FBI Table 10) for the areas no city or township force covers ----
+# Table 10 gives a sheriff's crimes but no population, so the population is the county's (Census 2024 estimate)
+# minus every city and township inside it that has its own reporting force on the map.
+cnorm = lambda s: re.sub(r'[^a-z0-9]', '', re.sub(r'\d+$', '', unicodedata.normalize('NFD', str(s)).encode('ascii', 'ignore').decode().lower().strip()).replace('county', '').replace('parish', '').replace('saint', 'st'))
+def table10(path):
+    d = pd.read_excel(path, header=4)
+    d.columns = ['state', 'metro', 'county', 'violent'] + list(d.columns[4:8]) + ['property'] + list(d.columns[9:])
+    d['state'] = d['state'].ffill(); out = {}
+    for r in d.itertuples():
+        st = STATES.get(re.sub(r'\d+$', '', str(r.state)).strip().upper())
+        if st and not pd.isna(r.county) and not pd.isna(r.violent) and not pd.isna(r.property):
+            k = (st, cnorm(r.county)); v = out.get(k, (0, 0)); out[k] = (v[0] + int(r.violent), v[1] + int(r.property))
+    return out
+sher = table10(f'{RAW}/okle/CIUS_Table_10_Offenses_Known_to_Law_Enforcement_by_State_by_Metropolitan_and_Nonmetropolitan_Counties_2025.xlsx')
+sher_prev = table10(f'{RAW}/okle24/CIUS_Table_10_Offenses_Known_to_Law_Enforcement_by_State_by_Metropolitan_and_Nonmetropolitan_Counties_2024.xlsx')
+cpop, covered = {}, collections.Counter()
+for r in csv.DictReader(open(f'{RAW}/sub-est2024.csv', encoding='latin-1')):
+    if r['STATE'] not in FIPS: continue
+    st = FIPS[r['STATE']]; p = int(r['POPESTIMATE2024'])
+    if r['SUMLEV'] == '050': cpop[r['STATE'] + r['COUNTY']] = (st, cnorm(r['NAME']), r['NAME'], p)
+    elif r['SUMLEV'] in ('157', '061') and (st, norm(r['NAME'])) in used: covered[r['STATE'] + r['COUNTY']] += p
+sheriff = {}
+for geoid, (st, cn, nm, p) in cpop.items():
+    up = p - covered[geoid]
+    if (st, cn) in sher and up >= 1000:
+        v, pr = sher[(st, cn)]; sheriff[geoid] = (f'{nm} Sheriff, {st}', up, v, pr, (v + pr) / up * 1000, sum(sher_prev.get((st, cn), (0, 0))) or None)
+print('county sheriffs with a usable population', len(sheriff))
+kg, kk, sg, sk = [], [], [], []
 for a, shp in layer(f'{RAW}/county/cb_2024_us_county_500k.shp'):
     if a['STATEFP'] not in FIPS: continue
+    if a['GEOID'] in sheriff: sg.append(shape(shp.__geo_interface__)); sk.append(a['GEOID'])
     for k, counties in COUNTY_FORCES.items():
         if k in cur and FIPS[a['STATEFP']] == k[0] and a['NAME'] in counties:
             kg.append(shape(shp.__geo_interface__)); kk.append(k); used.add(k)
 trees = [(STRtree(g), g, k) for g, k in ((pg, pk), (cg, ck), (kg, kk)) if g]
+stree = STRtree(sg)
+def sheriff_at(pt):
+    for i in stree.query(pt):
+        if sg[i].contains(pt): return sheriff[sk[i]]
 def force_at(pt):
     for tree, g, k in trees:
         for i in tree.query(pt):
@@ -108,7 +141,7 @@ print('zillow month', last, 'zips', len(zip_val))
 # ---- ZCTAs ----
 zr = shapefile.Reader(f'{RAW}/zcta/cb_2020_us_zcta520_500k.shp')
 zf = [f[0] for f in zr.fields[1:]]
-feats, idx, n_crime, n_house = [], [], 0, 0
+feats, idx, n_crime, n_house, n_sheriff = [], [], 0, 0, 0
 for sr in zr.iterShapeRecords():
     a = dict(zip(zf, sr.record)); zc = a['ZCTA5CE20']
     gj = sr.shape.__geo_interface__; g = shape(gj); pt = g.representative_point()
@@ -122,6 +155,11 @@ for sr in zr.iterShapeRecords():
         props.setdefault('la', f'{nm}, {hit[0]}')
         if hit in prev: props['pv'] = prev[hit][2] + prev[hit][3]
         n_crime += 1
+    elif (sh := sheriff_at(pt)):
+        nm, pop, vio, pro, r_, pv = sh
+        props.update(city=nm, cpop=pop, vio=vio, pro=pro, rate=round(r_, 1), s=safety(r_), m='sheriff')
+        if pv: props['pv'] = pv
+        props.setdefault('la', nm.replace(' Sheriff', '')); n_crime += 1; n_sheriff += 1
     else:
         props['s'] = -1
     if zv and (zv[2], zv[3]) in county_med:
@@ -132,7 +170,7 @@ for sr in zr.iterShapeRecords():
     props.setdefault('la', 'United States')
     feats.append({'type': 'Feature', 'geometry': gj, 'properties': props})
     idx.append([props['c'], zc, props['la'], round(pt.x, 5), round(pt.y, 5)])
-print('zips', len(feats), 'with crime', n_crime, 'with housing', n_house)
+print('zips', len(feats), 'with crime', n_crime, 'of which county sheriff', n_sheriff, 'with housing', n_house)
 
 geo = f'{RAW}/us.geojson'
 json.dump({'type': 'FeatureCollection', 'features': feats}, open(geo, 'w'))
