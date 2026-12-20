@@ -42,3 +42,8 @@ Needs you
 - **Compare two areas:** open an area, tap "Compare", then tap or search another. A side-by-side table shows score, safety, housing and typical price.
 - **Welcome card:** first-time visitors get four quick tips. It is shown once only (remembered on the device) and never when someone opens a shared link.
 - **Needs you:** approve the Australia data hosts, apply to the partner programmes (Stay22, GetYourGuide, Travelpayouts) and send the IDs, and read the "You" list in docs/legal-checklist.md.
+
+## 20 Dec, afternoon (while you were on a break)
+- **Australian tiny places filled in:** about 2,600 localities with fewer than 100 residents now have a safety estimate, the typical rate of the small towns nearby (checked: it matches real small towns, 29 vs 28 per 1,000 in NSW and 24 vs 24 in SA). The panel says clearly when a score is an estimate.
+- **Queensland:** police site has a bot check (left alone). The copy on data.qld.gov.au stops in Feb 2022, too old to use.
+- **Needs you:** to add Victoria, approve discover.data.vic.gov.au (the Victorian government's open data site) when Claude asks.

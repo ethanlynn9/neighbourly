@@ -240,6 +240,11 @@ const AU_SRC = { NSW: 'NSW Bureau of Crime Statistics and Research', SA: 'South 
 function safetyAU(p) {
   if (p.s < 0) return `<p class="warn">${p.why === 'few' ? `Fewer than 100 people live here (${Number(p.pop).toLocaleString()}), too few to work out a fair crime rate.`
     : 'No police figures for this suburb, so we can\'t score safety.'}</p>`;
+  if (p.m) return safeRow(p, `<p class="fact">Estimate: about ${Number(p.rate).toFixed(0)} reported crimes against people and property per 1,000 residents in the 12 months to September 2026,
+      ${p.m === 'small' ? `the rate of a typical small town or village in ${esc(p.la.replace(/, \w+$/, ''))} council` : `for the whole of ${esc(p.la.replace(/, \w+$/, ''))} council`}.
+      Safer than ${Math.round(p.s)}% of suburbs in ${AU_STATE[p.st]}.</p>
+      <p class="fact">Source: ${AU_SRC[p.st]}.</p>`)
+    + `<p class="warn">Only about ${Number(p.pop).toLocaleString()} people live here, too few for a fair rate of its own, so this is an estimate from the area around it.</p>`;
   const types = String(p.t || '').split('|').filter(Boolean).map(x => x.split(':'));
   return safeRow(p, `<p class="fact">${Number(p.rate).toFixed(0)} reported crimes against people and property per 1,000 residents in the 12 months to September 2026 (${Number(p.cr).toLocaleString()} in total).
       Safer than ${Math.round(p.s)}% of suburbs in ${AU_STATE[p.st]}.${trendTxt(p.cr, p.pv)}</p>

@@ -96,6 +96,19 @@ rates = collections.defaultdict(list)
 for a in areas:
     if a['c'] and a['pop'] >= MINPOP: a['rate'] = a['c']['now'] / a['pop'] * 1000; rates[a['st']].append(a['rate'])
 for v in rates.values(): v.sort()
+# places too small for their own rate get an estimate: the median rate of the council's small towns and villages
+# (100 to 2,000 residents, so neither a town centre nor highway crime in near-empty places skews it), else the whole council
+pool = collections.defaultdict(list); whole = collections.defaultdict(lambda: [0, 0])
+for a in areas:
+    if not a['c'] or not a['la']: continue
+    key2 = (a['st'], a['la'])
+    whole[key2][0] += a['c']['now']; whole[key2][1] += a['pop']
+    if MINPOP <= a['pop'] < 2000: pool[key2].append(a['c']['now'] / a['pop'] * 1000)
+def estimate(a):
+    key2 = (a['st'], a['la'])
+    if len(pool.get(key2, [])) >= 3: return statistics.median(pool[key2]), 'small'   # the typical small place nearby
+    n, ppl = whole.get(key2, (0, 0))
+    return (n / ppl * 1000, 'council') if ppl >= 300 else (None, None)
 p99 = {st: v[int(len(v) * 0.97)] for st, v in rates.items()}
 # house prices: weighted median per suburb, then council medians
 for a in areas:
@@ -117,6 +130,10 @@ for a in areas:
                      t='|'.join(f'{k}:{n}' for k, n in c['t'].most_common(3) if n),
                      busy=int(r > p99[a['st']] and a['pop'] < 20000))
         how['scored'] += 1
+    elif a['la'] and estimate(a)[0] is not None:
+        r, m = estimate(a); v = rates[a['st']]
+        props.update(rate=round(r, 1), s=round(100 * (1 - bisect.bisect_left(v, r) / len(v)), 1), m=m)
+        how['estimate-' + m] += 1
     else:
         props['s'] = -1; props['why'] = 'few' if a['c'] and a['pop'] < MINPOP else 'dup' if dup[(a['st'], a['k'])] > 1 else 'none'
         how[props['why']] += 1

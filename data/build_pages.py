@@ -144,7 +144,7 @@ for name, ps in sorted(city.items()):
 AU_STATE = {'NSW': 'New South Wales', 'SA': 'South Australia'}
 for p in load('au/au.geojson'):
     s = score(p)
-    if s is None: continue
+    if s is None or p.get('m'): continue   # estimates for tiny places stay on the map only
     house = (f"<h2>House prices</h2><p>Median house sale price about {money(p['p'], 'A$')} from {p['ps']:,} sales in the last four quarters, against {money(p['lam'], 'A$')} for the council.</p>"
              if p.get('h', -1) >= 0 else '<h2>House prices</h2><p>Not in yet for this suburb, so the score uses safety only.</p>')
     body = f"""<p>About {p['pop']:,} people live here (ABS, 2021 Census).</p>

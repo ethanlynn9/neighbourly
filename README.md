@@ -60,8 +60,9 @@ Built by `data/build_vac.py` from Wikidata (CC0) and the Wikivoyage database dow
 New South Wales and South Australia, by ABS suburb (SAL 2021). Safety: crimes against people and property per 1,000 residents
 (2021 Census) in the latest 12 months, ranked within the state. NSW: BOCSAR SuburbData.zip (bocsarblob.blob.core.windows.net);
 SA: SA Police crime statistics CSVs (data.sa.gov.au). Housing, SA only: Valuer-General quarterly median house sales, last four quarters,
-against the council median. Suburbs under 100 residents are not scored. Run: `python3 data/build_au.py RAW`.
-Not yet: Victoria (crimestatistics.vic.gov.au refuses automated downloads), Queensland (police open data is not publicly readable),
+against the council median. Places under 100 residents get an estimate: the median rate of the council's places with
+100–2,000 residents (or the whole council where there are fewer than 3), marked `m` = small / council. Run: `python3 data/build_au.py RAW`.
+Not yet: Victoria (crimestatistics.vic.gov.au refuses automated downloads), Queensland (police site has a bot check; the open data copy on data.qld.gov.au stops at Feb 2022, too old to use),
 WA, Tasmania, ACT, NT; NSW house prices (the Valuer General site has a bot check).
 
 ## Pages for search engines (data/build_pages.py)
