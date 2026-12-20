@@ -63,3 +63,9 @@ SA: SA Police crime statistics CSVs (data.sa.gov.au). Housing, SA only: Valuer-G
 against the council median. Suburbs under 100 residents are not scored. Run: `python3 data/build_au.py RAW`.
 Not yet: Victoria (crimestatistics.vic.gov.au refuses automated downloads), Queensland (police open data is not publicly readable),
 WA, Tasmania, ACT, NT; NSW house prices (the Valuer General site has a bot check).
+
+## Pages for search engines (data/build_pages.py)
+
+One static page per England & Wales council area, Canadian municipality, US city police area, Australian suburb, and the
+top 5,000 vacation places, in `p/`, plus `sitemap.xml`. Same data and default scoring as the map. Rebuild after any data build:
+`python3 data/build_pages.py SCRATCH`. Change `SITE` in the script if the site moves to its own domain.
