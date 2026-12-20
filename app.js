@@ -315,12 +315,12 @@ async function about(p, at) {
 $('pbody').addEventListener('click', e => { const li = e.target.closest('.nearby li[data-id]'); if (!li) return;
   const r = VAC.find(x => x[0] === li.dataset.id); setMode(true); openVac(r, true); });
 function select(p, fly, at) {
-  st.sel = p; st.at = at || fly || st.at; panel.classList.add('open'); spinning = false; setHash('area=' + p.c);
+  st.sel = p; st.at = at || fly || st.at; panel.classList.add('open'); document.body.classList.add('popen'); spinning = false; setHash('area=' + p.c);
   if (fly) map.flyTo({ center: fly, zoom: Math.max(map.getZoom(), 12.5), padding: padding(), essential: true });
   render();
 }
 function padding() { return innerWidth > 900 ? { right: 420, left: 0, top: 0, bottom: 0 } : { bottom: innerHeight * 0.55, top: 0, left: 0, right: 0 }; }
-$('close').onclick = () => { panel.classList.remove('open'); st.sel = null; render(); setHash(''); };
+$('close').onclick = () => { panel.classList.remove('open'); document.body.classList.remove('popen'); st.sel = null; render(); setHash(''); };
 $('w').addEventListener('input', e => { st.w = +e.target.value; save(); render(); });
 $('pAfford').onclick = () => { st.mode = 'afford'; save(); render(); };
 $('pPrest').onclick = () => { st.mode = 'prestige'; save(); render(); };
@@ -350,7 +350,7 @@ function setMode(vac) {
   $('top').hidden = !vac;
   $('key').innerHTML = vac ? '<span><i style="background:var(--g)"></i>7–10 top place</span><span><i style="background:var(--y)"></i>4–6.9 worth a visit</span><span><i style="background:var(--r)"></i>0–3.9 quieter spot</span>' : KEY;
   $('q').placeholder = vac ? 'Search a city, town or park' : 'Postcode, ZIP code or town';
-  panel.classList.remove('open'); vpanel.classList.remove('open'); document.body.classList.remove('vopen'); st.sel = null; render(); pin?.remove();
+  panel.classList.remove('open'); vpanel.classList.remove('open'); document.body.classList.remove('vopen', 'popen'); st.sel = null; render(); pin?.remove();
   showVac();
   if (vac && !map.getSource('vac')) loadVac().then(() => { addVac(); showVac(); topList(); });
   if (vac) { spinning = false; topList(); }

@@ -93,3 +93,17 @@ input[type=range]{width:100%;accent-color:var(--accent);height:44px}
 #hello .btn{margin:4px 0 0}
 @keyframes rise{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
 @media(prefers-reduced-motion:reduce){#hello{animation:none}}
+/* phones: a slimmer top bar, one scrolling row of countries, no overlap with the open panel */
+@media(max-width:600px){
+  header{top:10px;left:10px;width:calc(100% - 20px)}
+  h1{font-size:22px;margin-bottom:6px}
+  .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;margin-top:6px;padding-bottom:2px}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:0 0 auto;padding:6px 12px;font-size:13px;min-height:34px}
+  #key{gap:8px;font-size:12px;padding:6px 10px;right:8px}
+  .maplibregl-ctrl-bottom-right .maplibregl-ctrl-group{display:none}
+  body.popen #countries,body.popen #key,body.vopen #key{display:none}
+  .seg{margin-bottom:8px;padding:3px}.seg button{min-height:36px;padding:6px}
+  #q{padding:11px 14px 11px 42px}form svg{top:13px}
+  .dial{width:66px;height:66px;font-size:24px}.verdict{font-size:16px}
+}
