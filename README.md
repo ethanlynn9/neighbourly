@@ -4,7 +4,7 @@ A 3D globe for finding good places to live. Every neighbourhood is shaded red, y
 
 **Live now:** England and Wales (7,264 neighbourhoods), Canada (5,161 municipalities), USA (33,791 ZIP codes).
 **Vacation mode:** about 25,600 places to visit worldwide, rated out of 10.
-**Next:** user reviews, Scotland, Australia.
+**Next:** user reviews, Scotland, the rest of Australia (Victoria, Queensland, WA, Tasmania, ACT, NT) and NSW house prices.
 
 ## How the score works
 
@@ -46,7 +46,7 @@ Scores are general information, not advice on where to live or invest.
 - **Canada**, by municipality: safety is the 2025 Crime Severity Index of the police service for that place (Statistics Canada), ranked against every Canadian police area. Places without their own figures use their regional force, their metro area, or (shown as an estimate) the nearest rural detachment. Housing is the 2021 Census median owner-estimated value against the province; only published for places of 5,000+.
 - **USA**, by ZIP: safety is 2025 crimes per 1,000 residents for the city, town or township police covering the ZIP (FBI Table 8), ranked against every reporting force. Outside towns with their own police, the county sheriff's figures are used (FBI Table 10, over the county's population outside those towns). Housing is the Zillow Home Value Index (Nov 2026) against the county's median ZIP.
 
-Adapted from Statistics Canada; this does not constitute an endorsement by Statistics Canada of this product. FBI Crime Data Explorer. US Census Bureau. Zillow Home Value Index (ZHVI), Zillow Research.
+Adapted from Statistics Canada; this does not constitute an endorsement by Statistics Canada of this product. FBI Crime Data Explorer. US Census Bureau. Zillow Home Value Index (ZHVI), Zillow Research. Australian Bureau of Statistics (CC BY 4.0). NSW Bureau of Crime Statistics and Research. South Australia Police and SA Department for Housing and Urban Development, data.sa.gov.au (CC BY 4.0).
 
 ## Vacation mode
 
@@ -54,3 +54,12 @@ Every place in the world with an English Wikivoyage travel guide (cities, towns,
 50% how famous it is (how many language editions of Wikipedia and its sister sites cover it, on a log scale against the most-covered place), 30% things to see and do (sights and activities its guide lists, including a big city's district pages), 20% the Neighbourly safety score (neutral where there are no police figures). Each place shows a short guide, its top sights, a "Book a stay" link and a link to the full guide.
 
 Built by `data/build_vac.py` from Wikidata (CC0) and the Wikivoyage database download (CC BY-SA 4.0). To earn from bookings, put your Booking.com affiliate ID in `PARTNER.booking` at the top of the Vacation section of `app.js`.
+
+## Australia (data/build_au.py)
+
+New South Wales and South Australia, by ABS suburb (SAL 2021). Safety: crimes against people and property per 1,000 residents
+(2021 Census) in the latest 12 months, ranked within the state. NSW: BOCSAR SuburbData.zip (bocsarblob.blob.core.windows.net);
+SA: SA Police crime statistics CSVs (data.sa.gov.au). Housing, SA only: Valuer-General quarterly median house sales, last four quarters,
+against the council median. Suburbs under 100 residents are not scored. Run: `python3 data/build_au.py RAW`.
+Not yet: Victoria (crimestatistics.vic.gov.au refuses automated downloads), Queensland (police open data is not publicly readable),
+WA, Tasmania, ACT, NT; NSW house prices (the Valuer General site has a bot check).

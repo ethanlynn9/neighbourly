@@ -1,8 +1,9 @@
 // Neighbourly — map app
-// Data: tiles/{ew,ca,us}/{z}/{x}/{y}.pbf (layer "n"), built by data/build_uk.py, build_ca.py, build_us.py
+// Data: tiles/{ew,ca,us,au}/{z}/{x}/{y}.pbf (layer "n"), built by data/build_uk.py, build_ca.py, build_us.py, build_au.py
 // Shared properties: k country ("ca"/"us"; England & Wales has none), c code, n name, la area, s safety, h housing, p, lam.
 // Canada adds csi, chg, svc (police service), m (exact/regional/metro/estimate/none).
 // USA adds city, cpop, vio, pro, rate, pv, cty.
+// Australia (k "au") adds st (NSW/SA), pop, cr, pv, rate, t, busy, why (few/dup/none), and for SA p, ps, lam.
 // England & Wales properties:
 //   c code, n name, la council area, pop residents,
 //   cr crimes in 12 months (null = no police data), pv crimes the year before,
@@ -65,7 +66,7 @@ const map = new maplibregl.Map({
 });
 map.addControl(new maplibregl.NavigationControl({ showCompass: true }), 'bottom-right');
 
-const SOURCES = [{ id: 'ew', min: 4, max: 11 }, { id: 'ca', min: 2, max: 8 }, { id: 'us', min: 3, max: 9 }];
+const SOURCES = [{ id: 'ew', min: 4, max: 11 }, { id: 'ca', min: 2, max: 8 }, { id: 'us', min: 3, max: 9 }, { id: 'au', min: 3, max: 10 }];
 const FILLS = SOURCES.map(s => s.id + '-fill');
 const base = location.href.replace(/[#?].*$/, '').replace(/[^/]*$/, '');
 function addLayers() {
@@ -234,6 +235,25 @@ function housingUS(p) {
   return houseRow(p, `<p class="fact">Typical home value ${money(p.p, '$')} (Zillow, Nov 2026), ${vs(p.p, p.lam)} the ${esc(p.cty)} median ZIP (${money(p.lam, '$')}).</p>`);
 }
 
+const AU_STATE = { NSW: 'New South Wales', SA: 'South Australia' };
+const AU_SRC = { NSW: 'NSW Bureau of Crime Statistics and Research', SA: 'South Australia Police' };
+function safetyAU(p) {
+  if (p.s < 0) return `<p class="warn">${p.why === 'few' ? `Fewer than 100 people live here (${Number(p.pop).toLocaleString()}), too few to work out a fair crime rate.`
+    : 'No police figures for this suburb, so we can\'t score safety.'}</p>`;
+  const types = String(p.t || '').split('|').filter(Boolean).map(x => x.split(':'));
+  return safeRow(p, `<p class="fact">${Number(p.rate).toFixed(0)} reported crimes against people and property per 1,000 residents in the 12 months to September 2026 (${Number(p.cr).toLocaleString()} in total).
+      Safer than ${Math.round(p.s)}% of suburbs in ${AU_STATE[p.st]}.${trendTxt(p.cr, p.pv)}</p>
+      ${types.length ? `<p class="fact">Most common: ${types.map(([k, v]) => `${esc(k)} (${Number(v).toLocaleString()})`).join(', ')}.</p>` : ''}
+      <p class="fact">Source: ${AU_SRC[p.st]}. Each state counts crime its own way, so suburbs are only ranked against others in the same state.</p>`)
+    + (p.busy ? `<p class="warn">Busy centre: few people live here but many visit, so crime per resident looks higher than it feels for someone living nearby.</p>` : '');
+}
+function housingAU(p) {
+  if (p.h < 0) return noHouse(p.st === 'SA' ? 'Fewer than 5 house sales in the last year, or not in the Adelaide and regional sales list.'
+    : 'House prices for New South Wales aren\'t in yet.');
+  return houseRow(p, `<p class="fact">Median house sale price about ${money(p.p, 'A$')} from ${Number(p.ps).toLocaleString()} sales in the last four quarters, ${vs(p.p, p.lam)} the ${esc(p.la.replace(/, SA$/, ''))} council median (${money(p.lam, 'A$')}).</p>`);
+}
+const SAFETY = { ca: safetyCA, us: safetyUS, au: safetyAU }, HOUSING = { ca: housingCA, us: housingUS, au: housingAU };
+const CUR = { us: '$', ca: 'C$', au: 'A$' };
 function render() {
   repaint();
   $('wv').textContent = `Safety ${st.w}% · Housing ${100 - st.w}%`;
@@ -245,8 +265,8 @@ function render() {
   let html = `<p class="where">${esc(p.la)}</p><h2>${esc(p.n)}</h2>
     <div class="score"><div class="dial" style="background:${COL[b]}">${s == null ? '–' : s.toFixed(1)}</div>
     <div class="verdict">${WORD[b]}<small>${s == null ? '' : 'out of 10, from safety and housing'}</small></div></div>`;
-  html += p.k === 'ca' ? safetyCA(p) : p.k === 'us' ? safetyUS(p) : safetyEW(p);
-  html += p.k === 'ca' ? housingCA(p) : p.k === 'us' ? housingUS(p) : housingEW(p);
+  html += (SAFETY[p.k] || safetyEW)(p);
+  html += (HOUSING[p.k] || housingEW)(p);
   if (st.cmp && st.cmp.c !== p.c) html += compareBox(st.cmp, p);
   html += `<div class="two"><button class="btn alt" id="cmp" type="button">${st.cmp && st.cmp.c === p.c ? 'Picked to compare' : st.cmp ? 'Compare with this instead' : 'Compare with another area'}</button>`
     + `<button class="btn alt share" type="button">Share</button></div><div id="about"></div>`;
@@ -257,7 +277,7 @@ function render() {
 function compareBox(a, b) {
   const sc = x => score(x), hs = x => x.h < 0 ? null : st.mode === 'afford' ? x.h : 100 - x.h, sf = x => x.s < 0 ? null : x.s;
   const cell = (v, d = 0, k = 1) => v == null ? '<td>–</td>' : `<td><span class="pill" style="background:${COL[band(v / k)]}">${(+v).toFixed(d)}</span></td>`;
-  const price = x => x.p ? money(x.p, x.k === 'us' ? '$' : x.k === 'ca' ? 'C$' : '£') : '–';
+  const price = x => x.p ? money(x.p, CUR[x.k] || '£') : '–';
   return `<div class="cmp"><h3>Compared</h3><table><tr><th></th><th>${esc(a.n)}</th><th>${esc(b.n)}</th></tr>
     <tr><td>Score</td>${cell(sc(a), 1)}${cell(sc(b), 1)}</tr>
     <tr><td>Safety</td>${cell(sf(a), 0, 10)}${cell(sf(b), 0, 10)}</tr>
@@ -277,7 +297,7 @@ const loadVac = () => VAC ? Promise.resolve(VAC) : (window._vacP ||= fetch('data
 let aboutSeq = 0;
 async function about(p, at) {
   const my = ++aboutSeq, el = () => my === aboutSeq && $('about');
-  let html = p.pop ? `<p class="fact">About ${Number(p.pop).toLocaleString()} people live here (ONS, mid-2025).</p>` : '';
+  let html = p.pop ? `<p class="fact">About ${Number(p.pop).toLocaleString()} people live here (${p.k === 'au' ? 'ABS, 2021 Census' : 'ONS, mid-2025'}).</p>` : '';
   if (!at) { if (el()) el().innerHTML = html; return; }
   const d = await loadVac().catch(() => null); if (!d || !el()) return;
   const near = d.map(r => [r, km(at, [r[3], r[4]])]).filter(x => x[1] < 40).sort((a, b) => a[1] - b[1]);
@@ -401,7 +421,7 @@ $('mLive').onclick = () => { if (vacOn) setMode(false); };
 $('countries').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   spinning = false;
-  const go = { uk: [[-1.9, 52.6], 5.6], ca: [[-96, 57], 2.8], us: [[-98, 39], 3.4] }[b.dataset.c];
+  const go = { uk: [[-1.9, 52.6], 5.6], ca: [[-96, 57], 2.8], us: [[-98, 39], 3.4], au: [[144, -33], 4.2] }[b.dataset.c];
   if (go) map.flyTo({ center: go[0], zoom: go[1], essential: true });
   else toast(`${b.textContent.replace(' · soon', '')} is coming soon.`);
 });
@@ -409,7 +429,7 @@ $('countries').addEventListener('click', e => {
 // ---------- Search: all on our own files, so it is free and private ----------
 // names*.json rows: [code, name, area, lng, lat, population]; data/pc/{OUTWARD}.json for UK postcodes
 let NAMES = [], BYCODE = new Map();
-for (const f of ['names', 'names_ca', 'names_us']) fetch(`data/${f}.json`).then(r => r.json()).then(d => {
+for (const f of ['names', 'names_ca', 'names_us', 'names_au']) fetch(`data/${f}.json`).then(r => r.json()).then(d => {
   NAMES = NAMES.concat(d); for (const x of d) BYCODE.set(x[0], x);
 }).catch(() => {});
 const norm = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]/g, '');
@@ -439,6 +459,8 @@ async function find(q) {
   if (/^\d{5}$/.test(n)) { const x = BYCODE.get('US' + n); return x ? [{ ...row(x), sub: `ZIP code · ${x[2]}` }] : { none: "We don't have that ZIP code." }; }
   // Canadian postal code: no free national list yet, so ask for the town
   if (/^[a-z]\d[a-z](\d[a-z]\d)?$/.test(n)) return { none: "Canadian postal codes aren't searchable yet. Type the town or city name instead." };
+  // Australian postcode: no free suburb list yet, so ask for the suburb
+  if (/^\d{4}$/.test(n)) return { none: "Australian postcodes aren't searchable yet. Type the suburb name instead." };
   if (n.length < 2) return [];
   if (vacOn && VAC) {
     const v = VAC.filter(x => norm(x[1]).includes(n)).sort((a, b) => (norm(b[1]) === n) - (norm(a[1]) === n) || (norm(b[1]).startsWith(n)) - (norm(a[1]).startsWith(n)) || b[5] - a[5]).slice(0, 8)

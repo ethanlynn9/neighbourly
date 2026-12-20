@@ -27,3 +27,7 @@ in your country review the terms, privacy page and data use. Items marked **You*
 - **Accounts:** privacy update covering emails and passwords, data deletion on request (UK GDPR, Canada PIPEDA, California CCPA), secure password storage through a trusted provider.
 - **Ads:** cookie consent banner for the UK, EU and Canada; ads clearly labelled.
 - **Payments:** refund policy, VAT/GST/sales tax via the payment provider, consumer cancellation rights (14 days in the UK and EU for digital services, unless waived properly).
+
+## Australia (added 20 Dec)
+- ABS boundaries and Census data, and the two South Australian datasets, are Creative Commons Attribution (checked on their sites). They are credited on the site.
+- **You:** confirm the NSW Bureau of Crime Statistics and Research licence. Its copyright page is on a site Claude can't reach (dcj.nsw.gov.au/statements/copyright-and-disclaimer.html). NSW government data is normally CC BY 4.0. If it says something else, tell Claude.
