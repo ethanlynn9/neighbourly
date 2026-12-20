@@ -76,10 +76,9 @@ for f in sorted(glob.glob(f'{RAW}/sah/*.xlsx')):
 lr = shapefile.Reader(glob.glob(f'{RAW}/lga/*.shp')[0])
 lgas = [(rec['LGA_NAME24'], shape(s.__geo_interface__)) for rec, s in zip(lr.records(), lr.shapes()) if s.points]
 tree = STRtree([g for _, g in lgas])
-def council(pt):
-    for i in tree.query(pt):
-        if lgas[i][1].contains(pt): return re.sub(r'\s*\((NSW|SA|C|DC|M|RC|T|A|S)\)$', '', lgas[i][0])
-    return None
+def council(g):  # the council the suburb overlaps most
+    best = max(((lgas[i][1].intersection(g).area, i) for i in tree.query(g)), default=(0, None))
+    return re.sub(r'\s*\((NSW|SA|C|DC|M|RC|T|A|S)\)$', '', lgas[best[1]][0]) if best[0] > 0 else None
 
 # ---------- areas ----------
 sr = shapefile.Reader(glob.glob(f'{RAW}/sal/*.shp')[0])
@@ -92,7 +91,7 @@ for rec, s in recs:
     c = crime[st].get(full(rec['SAL_NAME21'])) if st == 'NSW' else None
     if c is None and dup[(st, k)] == 1: c = crime[st].get(k)   # otherwise names used twice in a state can't be matched
     areas.append(dict(st=st, k=k, code=code, name=nice(rec['SAL_NAME21']), g=g, pt=pt, pop=pop.get(code, 0), c=c,
-                      la=council(pt)))
+                      la=council(g.buffer(0))))
 rates = collections.defaultdict(list)
 for a in areas:
     if a['c'] and a['pop'] >= MINPOP: a['rate'] = a['c']['now'] / a['pop'] * 1000; rates[a['st']].append(a['rate'])
@@ -136,3 +135,16 @@ out = f'{ROOT}/tiles/au'
 subprocess.run(['rm', '-rf', out], check=True)
 subprocess.run(['tippecanoe', '-e', out, '-l', 'n', '-Z3', '-z10', '--no-tile-compression', '--no-feature-limit', '--no-tile-size-limit',
                 '--detect-shared-borders', '--coalesce-densest-as-needed', '--simplification=4', '--force', '-q', geo], check=True)
+
+# ---------- postcode search: postcode -> suburbs, most mesh blocks first (ABS allocation files) ----------
+if os.path.exists(f'{RAW}/POA_2021_AUST.xlsx'):
+    rows = lambda f: openpyxl.load_workbook(f, read_only=True).worksheets[0].iter_rows(values_only=True, min_row=2)
+    mb_sal = {r[0]: r[1] for r in rows(f'{RAW}/SAL_2021_AUST.xlsx') if r[0]}
+    ours = {a['code'] for a in areas}
+    cnt = collections.defaultdict(collections.Counter)
+    for r in rows(f'{RAW}/POA_2021_AUST.xlsx'):
+        s = mb_sal.get(r[0])
+        if s in ours and r[1] and r[1].isdigit(): cnt[r[1]][s] += 1
+    pc = {p: ['AU' + s for s, _ in c.most_common(8)] for p, c in sorted(cnt.items())}
+    json.dump(pc, open(f'{ROOT}/data/pc_au.json', 'w'), separators=(',', ':'))
+    print('postcodes', len(pc))

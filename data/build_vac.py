@@ -5,7 +5,7 @@ Inputs in RAW (from data/fetch_vac.py):
               Wikipedia and sister-site editions cover it (CC0)
   text.json   Wikivoyage guide text for each guide, taken from the Wikivoyage database download (CC BY-SA 4.0)
               (dumps.wikimedia.org/enwikivoyage/latest/enwikivoyage-latest-pages-articles.xml.bz2)
-and the area files the other builds made, for the safety score: uk/ew.geojson, ca/ca.geojson, us/us.geojson.
+and the area files the other builds made, for the safety score: uk/ew.geojson, ca/ca.geojson, us/us.geojson, au/au.geojson.
 
 Rating (0-100, shown out of 10):
   50% fame: how many Wikipedia and sister-site language editions cover the place, on a log scale where the
@@ -118,7 +118,12 @@ UKLA = collections.defaultdict(list)
 for f in json.load(open(f'{SCR}/uk/ew.geojson'))['features']:
     if f['properties']['s'] >= 0: UKLA[f['properties']['la']].append(f['properties']['s'])
 UKLA = {k: sorted(v)[len(v) // 2] for k, v in UKLA.items()}
-AREAS = {c: areas(f'{SCR}/{d}') for c, d in (('UK', 'uk/ew.geojson'), ('Canada', 'ca/ca.geojson'), ('USA', 'us/us.geojson'))}
+# Australia, like England & Wales, uses the council's median suburb (a city centre alone would look worse than the town)
+AULA = collections.defaultdict(list)
+for f in json.load(open(f'{SCR}/au/au.geojson'))['features']:
+    if f['properties']['s'] >= 0: AULA[f['properties']['la']].append(f['properties']['s'])
+AULA = {k: sorted(v)[len(v) // 2] for k, v in AULA.items()}
+AREAS = {c: areas(f'{SCR}/{d}') for c, d in (('UK', 'uk/ew.geojson'), ('Canada', 'ca/ca.geojson'), ('USA', 'us/us.geojson'), ('Australia', 'au/au.geojson'))}
 def area_at(country, lng, lat):
     tree, g, p = AREAS[country]; pt = Point(lng, lat)
     for i in tree.query(pt):
@@ -173,6 +178,7 @@ for r in csv.DictReader(open(f'{RAW}/wv.csv')):
         region = part if len(claims[t]) > 1 and part else ', '.join(x for x in (part, country) if x)
     safety = a['s'] if a and a.get('s', -1) is not None and a.get('s', -1) >= 0 else -1
     if country == 'UK' and a: safety = UKLA.get(a['la'], -1)   # whole council area (England & Wales)
+    if country == 'Australia' and a and not a['la'].startswith('Unincorporated'): safety = AULA.get(a['la'], -1)
     name = re.sub(r' \((.*)\)$', '', t)            # "Banff (Alberta)" -> "Banff"
     nsee = sum(1 for x in info['sights'])
     places.append(dict(t=t, name=name, region=region, lng=lng, lat=lat, views=views[t], n=nsee, s=safety, kind=info['kind'], info=info))

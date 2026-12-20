@@ -459,8 +459,12 @@ async function find(q) {
   if (/^\d{5}$/.test(n)) { const x = BYCODE.get('US' + n); return x ? [{ ...row(x), sub: `ZIP code · ${x[2]}` }] : { none: "We don't have that ZIP code." }; }
   // Canadian postal code: no free national list yet, so ask for the town
   if (/^[a-z]\d[a-z](\d[a-z]\d)?$/.test(n)) return { none: "Canadian postal codes aren't searchable yet. Type the town or city name instead." };
-  // Australian postcode: no free suburb list yet, so ask for the suburb
-  if (/^\d{4}$/.test(n)) return { none: "Australian postcodes aren't searchable yet. Type the suburb name instead." };
+  // Australian postcode (NSW and SA so far): suburbs in it, biggest first
+  if (/^\d{4}$/.test(n)) {
+    const d = await (window._pcAU ||= fetch('data/pc_au.json').then(r => r.json()).catch(() => ({})));
+    const m = (d[n] || []).map(c => BYCODE.get(c)).filter(Boolean).map(x => ({ ...row(x), sub: `${n} · ${x[2]}` }));
+    return m.length ? m : { none: /^[25]/.test(n) ? "We couldn't find that postcode." : 'Only New South Wales and South Australia postcodes so far. Try the suburb name.' };
+  }
   if (n.length < 2) return [];
   if (vacOn && VAC) {
     const v = VAC.filter(x => norm(x[1]).includes(n)).sort((a, b) => (norm(b[1]) === n) - (norm(a[1]) === n) || (norm(b[1]).startsWith(n)) - (norm(a[1]).startsWith(n)) || b[5] - a[5]).slice(0, 8)
