@@ -193,9 +193,21 @@ for k, v in pages.items():
     index_page(f'{dirs[k]}/index.html', 'Places to visit worldwide' if k == 'Places to visit' else f'Places to live in {k}',
                [(k, [(n, w, p.split('/', 1)[1], s) for n, w, p, s in v])])
 index_page('index.html', 'Every place on Neighbourly', [(k, [(f'All {len(v):,} places', '', f'{dirs[k]}/index.html', None)]) for k, v in pages.items()])
+# one sitemap per section (p/uk/..., p/travel/...) and an index, which new sites get read more reliably
+groups = collections.defaultdict(list)
+for u in sitemap:
+    rest = u[len(SITE):]
+    groups[rest.split('/')[1] if rest.startswith('p/') and rest.count('/') > 1 else 'main'].append(u)
+groups['main'].insert(0, SITE)
+os.makedirs(f'{ROOT}/sitemaps', exist_ok=True)
+for f in os.listdir(f'{ROOT}/sitemaps'): os.remove(f'{ROOT}/sitemaps/{f}')
+for g, us in groups.items():
+    with open(f'{ROOT}/sitemaps/{g}.xml', 'w') as f:
+        f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+        for u in us: f.write(f'<url><loc>{esc(u)}</loc><lastmod>{TODAY}</lastmod></url>\n')
+        f.write('</urlset>\n')
 with open(f'{ROOT}/sitemap.xml', 'w') as f:
-    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
-    f.write(f'<url><loc>{SITE}</loc><lastmod>{TODAY}</lastmod></url>\n')
-    for u in sitemap: f.write(f'<url><loc>{esc(u)}</loc><lastmod>{TODAY}</lastmod></url>\n')
-    f.write('</urlset>\n')
+    f.write('<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n')
+    for g in sorted(groups): f.write(f'<sitemap><loc>{SITE}sitemaps/{g}.xml</loc><lastmod>{TODAY}</lastmod></sitemap>\n')
+    f.write('</sitemapindex>\n')
 print({k: len(v) for k, v in pages.items()}, 'pages', len(sitemap))
